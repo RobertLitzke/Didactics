@@ -7,6 +7,7 @@
 // third time with every large file inlined, a bigger copy that needs no
 // connection at all.
 
+import { execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { extname, join, resolve } from 'node:path';
 import type { Plugin, UserConfig } from 'vite';
@@ -15,6 +16,27 @@ import { viteSingleFile } from 'vite-plugin-singlefile';
 import { COURSE_FILES_CACHE, OFFLINE_LIST } from './offline.ts';
 
 export { COURSE_FILES_CACHE, OFFLINE_LIST };
+
+/** Which build a page is: the commit it was built from and when, shown as __APP_BUILD__. */
+export interface BuildStamp {
+  /** The commit's short sha, or "local" outside a git checkout. */
+  sha: string;
+  /** When it was built, as an ISO time. */
+  time: string;
+}
+
+/** The commit `dir` is checked out at (GITHUB_SHA on GitHub Actions) and the time now. */
+export function buildStamp(dir: string): BuildStamp {
+  let sha = process.env.GITHUB_SHA ?? '';
+  if (!sha) {
+    try {
+      sha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    } catch {
+      sha = 'local';
+    }
+  }
+  return { sha: sha.slice(0, 7), time: new Date().toISOString() };
+}
 
 /**
  * Writes dist/index.html again as dist/`name`. A second name, so the browser
@@ -208,7 +230,7 @@ export function inlineFavicon(root: string): Plugin {
 export interface LessonAppOptions {
   /** The folder vite.config.ts is in. */
   root: string;
-  /** The app's version, shown as __APP_VERSION__. */
+  /** The app's version, shown as __APP_VERSION__. The build's commit and time are __APP_BUILD__ (buildStamp). */
   version: string;
   /** Dev server port; the preview server gets the next one. */
   port: number;
@@ -273,7 +295,7 @@ export function lessonApp(o: LessonAppOptions): UserConfig {
     base: './',
     server: { port: o.port, strictPort: true },
     preview: { port: o.port + 1, strictPort: true },
-    define: { __APP_VERSION__: JSON.stringify(o.version) },
+    define: { __APP_VERSION__: JSON.stringify(o.version), __APP_BUILD__: JSON.stringify(buildStamp(o.root)) },
     // Didactics ships TypeScript source; Vite compiles it with the app's own
     // files rather than pre-bundling it as a dependency.
     optimizeDeps: { exclude: ['didactics'] },

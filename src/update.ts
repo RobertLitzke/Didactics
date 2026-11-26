@@ -42,6 +42,21 @@ export interface UpdateBannerText {
   beforeReload?: () => void;
 }
 
+/** What a check asked for by hand found. */
+export type UpdateCheck = 'updating' | 'latest' | 'offline' | 'unavailable';
+
+/** Set by watchForUpdates once the worker is registered. */
+let checkNow: (() => Promise<UpdateCheck>) | null = null;
+
+/**
+ * Looks for a new version now, as the menu's "Check for updates" does, and
+ * applies one straight away if there is one (a reload). 'unavailable' when
+ * watchForUpdates has not registered a worker, as in the one-file copy.
+ */
+export function checkForUpdates(): Promise<UpdateCheck> {
+  return checkNow ? checkNow() : Promise.resolve('unavailable');
+}
+
 export function watchForUpdates(banner: UpdateBannerText): void {
   let lastCheck = Date.now();
   // Until the player taps or types, nothing on screen is theirs to lose.
@@ -52,6 +67,8 @@ export function watchForUpdates(banner: UpdateBannerText): void {
 
   let waiting = false;
   let applying = false;
+  // A check asked for by hand applies what it finds without the banner.
+  let asked = false;
   const apply = () => {
     if (applying) return;
     applying = true;
@@ -72,7 +89,8 @@ export function watchForUpdates(banner: UpdateBannerText): void {
       // If the last try did not take, ask rather than reload again and again.
       let tried = 0;
       try { tried = Number(sessionStorage.getItem(TRIED_KEY)) || 0; } catch { /* private mode */ }
-      if (Date.now() - tried < MIN_GAP_MS) showBanner(banner, apply);
+      if (asked) apply();
+      else if (Date.now() - tried < MIN_GAP_MS) showBanner(banner, apply);
       else if (!touched || document.visibilityState === 'hidden') apply();
       else showBanner(banner, apply);
     },
@@ -91,6 +109,29 @@ export function watchForUpdates(banner: UpdateBannerText): void {
         } catch {
           // Offline or flaky: try again next time.
         }
+      };
+      checkNow = async () => {
+        if (waiting || applying) {
+          apply();
+          return 'updating';
+        }
+        if (!navigator.onLine) return 'offline';
+        try {
+          const resp = await fetch(swUrl, { cache: 'no-store', headers: { 'cache-control': 'no-cache' } });
+          if (resp.status !== 200) return 'offline';
+          lastCheck = Date.now();
+          asked = true;
+          await registration.update();
+        } catch {
+          return 'offline';
+        }
+        if (registration.installing || registration.waiting) {
+          // onNeedRefresh applies it once the new worker has installed.
+          if (registration.waiting) apply();
+          return 'updating';
+        }
+        asked = false;
+        return 'latest';
       };
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible') void check();

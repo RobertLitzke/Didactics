@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.33.0 (2026-11-26)
+
+- The page menu ends with the version: the course's release and its build
+  (commit and build time, in the reader's time zone), with a Check for
+  updates button that looks for a new deploy now and reloads onto it.
+  `versionFoot` and `menuFoot` in `shell`, `checkForUpdates` in `update`,
+  `buildStamp` in `vite`, whose `lessonApp` now defines `__APP_BUILD__`.
+
 ## 0.32.0 (2026-11-10)
 
 - A figure's readout box no longer jumps: `--lines` is still the starting

@@ -26,13 +26,24 @@ import { releaseAbout, releaseSlip, type CourseRelease } from './release';
 import { reviewView, type ReviewViewOptions } from './review-view';
 import { Router, type View } from './router';
 import { settingsView, type SettingsOptions } from './settings';
-import { appShell, type AppShell, type NavLink } from './shell';
+import { appShell, versionFoot, type AppShell, type NavLink } from './shell';
 import { showSplash, type SplashOptions } from './splash';
 import { createStore, type Store } from './store';
 import { keepPlace } from './place';
 import { lessonGo, lessonStatus, progressLine } from './status';
 import { nextLesson, treeView, type TreeBranch, type TreeNode } from './tree';
-import type { UpdateBannerText } from './update';
+import type { UpdateBannerText, UpdateCheck } from './update';
+
+/** The build's commit and time, from lessonApp (didactics/vite); absent in tests. */
+declare const __APP_BUILD__: { sha: string; time: string } | undefined;
+
+/** What the menu says after "Check for updates". */
+const CHECKED: Record<UpdateCheck, string> = {
+  updating: 'New version found, reloading…',
+  latest: 'Up to date',
+  offline: 'Offline, try again later',
+  unavailable: 'Not available in this copy',
+};
 
 /** How to make the per-lesson text pieces: the figure modules, and what else goes in a lesson's piece. */
 export type LessonPiecesFrom<L extends Lesson> = Omit<LessonPiecesOptions<L>, 'lessons' | 'figures' | 'noun' | 'fileName'> & { fileName?: (lesson: L) => string };
@@ -376,6 +387,12 @@ export function defineCourse<L extends Lesson, S extends Progress = Progress, C 
   const nav: NavLink[] = (menu ? menu.map((path) => labelled.find((p) => p.path === path)).filter((p) => !!p) : labelled)
     .map((p) => ({ path: p.path, label: p.label }));
   if (o.catalog) nav.push({ path: '/catalog', label: o.catalog.label ?? 'All courses', href: asset(o.catalog.href) });
+  const live = !!import.meta.env?.PROD && typeof navigator !== 'undefined' && 'serviceWorker' in navigator && location.protocol.startsWith('http');
+  const menuFoot = versionFoot({
+    version: o.release ? `${o.title} ${o.release.version}${o.release.stage === 'beta' ? ' beta' : ''}` : o.title,
+    build: typeof __APP_BUILD__ === 'object' ? __APP_BUILD__ : undefined,
+    check: live ? () => import('./update').then((m) => m.checkForUpdates()).then((r) => CHECKED[r]) : undefined,
+  });
   const full = pages.filter((p) => p.fullScreen).map((p) => p.path.split('/:')[0] + '/');
   const shell = appShell({
     mount: o.mount ?? document.getElementById('app')!,
@@ -384,6 +401,7 @@ export function defineCourse<L extends Lesson, S extends Progress = Progress, C 
     mark: o.mark,
     nav,
     fullScreen: (path) => full.some((f) => path.startsWith(f)),
+    menuFoot,
   });
   const router = new Router(shell.outlet, { before: shell.before });
   for (const p of pages) router.add(p.path, p.view);
@@ -391,7 +409,7 @@ export function defineCourse<L extends Lesson, S extends Progress = Progress, C 
 
   if (import.meta.env?.DEV) void import('./overflow').then((m) => m.watchOverflow());
   // The one-file copy runs straight from disk, where there is no service worker.
-  if (import.meta.env?.PROD && 'serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  if (live) {
     // Loaded only here: the service worker's register module exists only in the app's build.
     void import('./update').then((m) => m.watchForUpdates(o.update ?? { title: 'New version', text: `A fresh version of ${o.title} is ready.` }));
     const retire = o.offline?.retire;

@@ -35,13 +35,16 @@ export interface PageMenu {
   mark: (path: string) => void;
 }
 
-/** The dropdown of pages. It closes when a page is picked or on a tap elsewhere. */
-export function pageMenu(links: readonly NavLink[], fallback = 'Menu'): PageMenu {
+/**
+ * The dropdown of pages. It closes when a page is picked or on a tap elsewhere.
+ * `foot` goes under the pages, such as versionFoot().
+ */
+export function pageMenu(links: readonly NavLink[], fallback = 'Menu', foot?: Child): PageMenu {
   const anchors = links.map((l) => el(l.href ? 'a.away' : 'a', { href: l.href ?? `#${l.path}` }, l.label));
   const tabLinks = links.map((l) => el(l.href ? 'a.away' : 'a', { href: l.href ?? `#${l.path}` }, l.label));
   const tabs = el('nav.navtabs', { 'aria-label': 'Pages' }, tabLinks);
   const current = el('span');
-  const node = el('details.navmenu', {}, el('summary', {}, current), el('nav', {}, anchors)) as HTMLDetailsElement;
+  const node = el('details.navmenu', {}, el('summary', {}, current), el('nav', {}, anchors, foot ?? null)) as HTMLDetailsElement;
   node.addEventListener('click', (e) => {
     if ((e.target as HTMLElement).closest('a')) node.open = false;
   });
@@ -54,6 +57,50 @@ export function pageMenu(links: readonly NavLink[], fallback = 'Menu'): PageMenu
     node.open = false;
   };
   return { node, tabs, mark };
+}
+
+/** What versionFoot shows. */
+export interface VersionFootOptions {
+  /** The first line, such as "Clouds 0.4 beta". */
+  version: string;
+  /** The build, as buildStamp() in didactics/vite gives it; left out, "Dev build". */
+  build?: { sha: string; time: string };
+  /**
+   * Looks for a new version, for a "Check for updates" button; it resolves to
+   * the words to show beside it, such as "Up to date". Left out, no button.
+   */
+  check?: () => Promise<string>;
+}
+
+/** "26 Nov, 18:30" in the reader's own time zone. */
+function shortTime(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+}
+
+/**
+ * The version at the foot of the page menu: which release and which build is
+ * running, so an installed app that has not taken a new deploy can be told
+ * apart from one that has, and a button that looks for an update now.
+ */
+export function versionFoot(o: VersionFootOptions): HTMLElement {
+  const build = o.build ? `Build ${o.build.sha}, ${shortTime(o.build.time)}` : 'Dev build';
+  const said = el('span.menu-version-said', { role: 'status' });
+  const button = o.check
+    ? (el('button.menu-version-check', {
+        type: 'button',
+        onclick: () => {
+          button!.disabled = true;
+          said.textContent = 'Checking…';
+          void o.check!()
+            .then((words) => { said.textContent = words; })
+            .catch(() => { said.textContent = 'Could not check'; })
+            .finally(() => { button!.disabled = false; });
+        },
+      }, 'Check for updates') as HTMLButtonElement)
+    : null;
+  return el('div.menu-version', {}, el('strong', {}, o.version), el('span', {}, build), button, said);
 }
 
 export interface TopBarOptions {
@@ -85,6 +132,8 @@ export interface AppShellOptions extends TopBarOptions {
   nav: readonly NavLink[];
   /** Pages shown without the bar; the body gets the class `in-lesson` on them. */
   fullScreen?: (path: string) => boolean;
+  /** Under the pages in the dropdown, such as versionFoot(). */
+  menuFoot?: Child;
 }
 
 export interface AppShell {
@@ -97,7 +146,7 @@ export interface AppShell {
 }
 
 export function appShell(o: AppShellOptions): AppShell {
-  const menu = pageMenu(o.nav);
+  const menu = pageMenu(o.nav, 'Menu', o.menuFoot);
   const header = topBar({ title: o.title, subtitle: o.subtitle, mark: o.mark, home: o.home, right: el('div.topbar-right', {}, menu.tabs, menu.node) });
   const outlet = el('main');
   o.mount.replaceChildren(header, outlet);

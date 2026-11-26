@@ -134,10 +134,10 @@ pin back before committing.
 | **Shell** | |
 | `app` | `defineCourse({ id, title, lessons, figures, prose, ... })`: the whole app in one call (store, top bar and menu, home, lesson player, quiz, glossary, Credits, Settings with the course text, update banner), with the course's own pages, and on a site of several courses a menu link to the catalog (`catalog`); also `courseHome`, `courseStore` |
 | `scaffold` | Node only: `scaffold(options)`, the files of a new course, which `didactics-course new` writes; `courseId`, `squarePng` |
-| `shell` | `appShell({ mount, title, subtitle?, mark?, nav, fullScreen? })`: the top bar with the wordmark and the dropdown page menu; also `topBar`, `pageMenu` |
+| `shell` | `appShell({ mount, title, subtitle?, mark?, nav, fullScreen? })`: the top bar with the wordmark and the dropdown page menu, with `menuFoot` under its pages; also `topBar`, `pageMenu`, `versionFoot` (the release, the build and a Check for updates button) |
 | `ui` | `page()`, `toast()`, `segmented()`, `sheet()` (a card over the page), `freshSeed()` |
 | `settings` | `settingsView({ store, empty, appName, saveFile, units?, radio?, offline?, oneFile?, sections?, about? })`; `offline: { noun }` shows how many of the course's large files (the build's `offline.json`) are saved on the device, with a button to save the rest (and one to let them go), `oneFile.offline` offers the copy with photos inside |
-| `update` | `watchForUpdates({ title, text, icon?, beforeReload? })`, gets a new deploy into the installed app, with a "new version" banner |
+| `update` | `watchForUpdates({ title, text, icon?, beforeReload? })`, gets a new deploy into the installed app, with a "new version" banner; `checkForUpdates()` looks now and applies what it finds |
 | `splash` | `showSplash({ src, alt })`, a poster as the loading screen |
 | `asset` | `assetFrom(siteUrl)`, `fromDisk` (lets the one-file copy fetch photos from the live site), `selfContained` (the offline copy, photos inlined) |
 | `offline` | What a course keeps for use with no connection: `offlineFiles()` (the build's `offline.json`), `savedCount(files)`, `savedPaths(folder)`, `saveForOffline(onProgress, signal?)` (fetches the list into the `course-files` cache), `forgetOffline(files)`, `retireWhenSaved(files, oldCaches)`; `COURSE_FILES_CACHE`, `OFFLINE_LIST` |
@@ -946,6 +946,14 @@ from the banner's Reload, or else the next time the app goes to the
 background, so it opens on the new version. Applying is a reload that keeps
 the URL hash; save anything else, such as the step a lesson is on, in
 `beforeReload` or as it changes.
+
+To tell which version an installed app is on, `defineCourse` puts
+`versionFoot` at the foot of the page menu: the course's release ("Clouds
+0.4 beta") and its build, the commit and the time it was built in the
+reader's time zone (`__APP_BUILD__`, which `lessonApp` defines from
+`buildStamp`). Its Check for updates button calls `checkForUpdates()`, which
+fetches sw.js now and, if there is a new version, applies it straight away;
+otherwise it says "Up to date" or that the app is offline.
 
 `lessonView` also takes these options:
 

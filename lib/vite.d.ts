@@ -1,6 +1,15 @@
 import type { Plugin, UserConfig } from 'vite';
 import { COURSE_FILES_CACHE, OFFLINE_LIST } from './offline.ts';
 export { COURSE_FILES_CACHE, OFFLINE_LIST };
+/** Which build a page is: the commit it was built from and when, shown as __APP_BUILD__. */
+export interface BuildStamp {
+    /** The commit's short sha, or "local" outside a git checkout. */
+    sha: string;
+    /** When it was built, as an ISO time. */
+    time: string;
+}
+/** The commit `dir` is checked out at (GITHUB_SHA on GitHub Actions) and the time now. */
+export declare function buildStamp(dir: string): BuildStamp;
 /**
  * Writes dist/index.html again as dist/`name`. A second name, so the browser
  * saves it as a file rather than opening the app, and so it is not the page
@@ -74,7 +83,7 @@ export declare function inlineFavicon(root: string): Plugin;
 export interface LessonAppOptions {
     /** The folder vite.config.ts is in. */
     root: string;
-    /** The app's version, shown as __APP_VERSION__. */
+    /** The app's version, shown as __APP_VERSION__. The build's commit and time are __APP_BUILD__ (buildStamp). */
     version: string;
     /** Dev server port; the preview server gets the next one. */
     port: number;

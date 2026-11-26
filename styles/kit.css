@@ -164,6 +164,19 @@ p { margin: 0 0 0.75em; }
 .navmenu nav a.here { background: var(--bg); color: var(--sun); }
 /* A link out of the course, to the site's catalog: set apart below the pages. */
 .navmenu nav a.away { margin-top: 4px; border-top: 1px solid var(--bg); border-radius: 0 0 8px 8px; }
+/* The version and build under the pages (versionFoot), small and set apart. */
+.menu-version {
+  margin-top: 4px; padding: 10px 12px 6px; border-top: 1px solid var(--bg);
+  display: flex; flex-direction: column; gap: 2px; font-size: 0.72rem; line-height: 1.35; color: var(--muted);
+}
+.menu-version strong { font-weight: 600; color: var(--text); }
+.menu-version-check {
+  align-self: flex-start; margin-top: 6px; padding: 6px 10px; border: 0; border-radius: 999px; cursor: pointer;
+  font: 600 0.7rem/1 var(--display); letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--text); background: var(--bg);
+}
+.menu-version-check:disabled { opacity: 0.6; cursor: default; }
+.menu-version-said:empty { display: none; }
 /* On a wide screen the pages are all on the bar, as tabs, and the dropdown goes. */
 .navtabs { display: none; }
 @media (min-width: 960px) {
