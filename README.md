@@ -1044,7 +1044,7 @@ from its own top as well, and each part's Continue offers "or mark the whole
 lesson done" while it waits for the part's tasks. `courseHome` and
 `lessonView` do all of this by themselves.
 
-Each card not done also carries an effort badge, `effortBadge(save, lesson)`
+Each card not done also carries an effort badge under Mark done, `effortBadge(save, lesson)`
 from `effort-badge`: "~14 min · 3 labs" for a lesson not begun, "~6 min left"
 for one left part way. `effort` works it out from the lesson's JSON with no
 DOM (`lessonEffort`, `effortLine`; compiled into `lib/` so the catalog runs it

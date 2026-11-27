@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.38.1 (2026-11-27)
+
+- The effort badge on a lesson card sits under Mark done, in the card's
+  right column, so it adds no height to the card.
+
 ## 0.40.0 (2026-11-27)
 
 - Reading controls for every course (`reading`): the text size, 90% to

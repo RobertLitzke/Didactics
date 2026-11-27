@@ -281,10 +281,11 @@ export function courseHome<L extends Lesson, S extends Progress>(o: {
         : null;
       const standing = l.coming ? 'new' : lessonStatus(save, l);
       return el('div.lesson-card', { className: `lesson-card stand-${standing}${state === 'next' ? ' next' : ''}` },
-        el('div', {}, el('h3', {}, l.title), el('p', {}, l.teaches), state === 'done' || l.coming ? null : effortBadge(save, l), status ? el('p.score', {}, status) : null),
+        el('div', {}, el('h3', {}, l.title), el('p', {}, l.teaches), status ? el('p.score', {}, status) : null),
         state !== 'coming' ? el('div.lesson-actions', {},
           lessonGo(`#${path}/${l.id}`, standing),
-          markToggle(save, l.id, o.store.update, () => nav.replace('/home'))) : null);
+          markToggle(save, l.id, o.store.update, () => nav.replace('/home')),
+          state === 'done' ? null : effortBadge(save, l)) : null);
     };
     const title = [el('h1', {}, o.title), o.subtitle ? el('p.subtitle', {}, o.subtitle) : null];
     // With a hero, the title sits over the picture and the welcome is a card over its foot.
