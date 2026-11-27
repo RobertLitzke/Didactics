@@ -8,7 +8,7 @@
 // part is still the module that makes it (shell, router, lesson, settings,
 // ...), so a course that outgrows this can call them itself.
 
-import { assetFrom } from './asset';
+import { assetFrom, fromDisk } from './asset';
 import { courseEdits, lessonPieces, type CourseEdits, type CourseEditsOptions, type CoursePiece, type LessonPiecesOptions } from './course';
 import { courseSection } from './course-view';
 import { el, type Child } from './dom';
@@ -19,18 +19,18 @@ import { glossaryFromLessons, glossaryView, mergeGlossary, type GlossaryEntry } 
 import { lessonView, type Lesson, type LessonViewOptions } from './lesson';
 import { offlineFiles, retireWhenSaved } from './offline';
 import { creditsView, type CreditsViewOptions, type Photo } from './photos';
-import { emptyProgress, migrateProgress, skipLesson, type EmptyOptions, type Progress, type Units } from './progress';
+import { emptyProgress, migrateProgress, type EmptyOptions, type Progress, type Units } from './progress';
 import type { Card } from './quiz';
 import { recordAnswer } from './review';
 import { releaseAbout, releaseSlip, type CourseRelease } from './release';
 import { reviewView, type ReviewViewOptions } from './review-view';
 import { Router, type View } from './router';
-import { settingsView, type SettingsOptions } from './settings';
+import { progressLinkView, settingsView, type SettingsOptions } from './settings';
 import { appShell, versionFoot, type AppShell, type NavLink } from './shell';
 import { showSplash, type SplashOptions } from './splash';
 import { createStore, type Store } from './store';
 import { keepPlace } from './place';
-import { lessonGo, lessonStatus, progressLine } from './status';
+import { doneLine, lessonGo, lessonStatus, markToggle, progressLine } from './status';
 import { nextLesson, treeView, type TreeBranch, type TreeNode } from './tree';
 import type { UpdateBannerText, UpdateCheck } from './update';
 
@@ -260,23 +260,21 @@ export function courseHome<L extends Lesson, S extends Progress>(o: {
     const started = (l: L) => !l.coming && lessonStatus(save, l) === 'started';
     const next = nextLesson(o.lessons, save);
     const name = (l: L) => `${noun} ${l.code ?? l.n}`;
-    const card = ({ lesson: l, state, missing }: TreeNode<L>) => {
+    const card = ({ lesson: l, state, missing, wanting }: TreeNode<L>) => {
       const rec = save.lessons[l.id];
-      const status = state === 'done' && rec ? `Check: ${rec.best} of ${rec.of}`
+      const before = [...missing, ...wanting];
+      const status = state === 'done' && rec ? doneLine(rec)
         : state === 'skipped' ? 'Skipped'
         : state === 'coming' ? 'Coming'
-        : state === 'locked' && missing.length ? `After ${missing.map(name).join(' and ')}`
         : started(l) ? progressLine(save, l)
+        : before.length ? `Better after ${before.map(name).join(' and ')}`
         : null;
-      const open = state !== 'locked' && state !== 'coming';
       const standing = l.coming ? 'new' : lessonStatus(save, l);
       return el('div.lesson-card', { className: `lesson-card stand-${standing}${state === 'next' ? ' next' : ''}` },
         el('div', {}, el('h3', {}, l.title), el('p', {}, l.teaches), status ? el('p.score', {}, status) : null),
-        open ? el('div.lesson-actions', {},
+        state !== 'coming' ? el('div.lesson-actions', {},
           lessonGo(`#${path}/${l.id}`, standing),
-          state === 'next'
-            ? el('button.btn.btn-ghost.btn-small', { type: 'button', onclick: () => { o.store.update((s) => skipLesson(s, l.id)); nav.replace('/home'); } }, 'Skip')
-            : null) : null);
+          markToggle(save, l.id, o.store.update, () => nav.replace('/home'))) : null);
     };
     const title = [el('h1', {}, o.title), o.subtitle ? el('p.subtitle', {}, o.subtitle) : null];
     // With a hero, the title sits over the picture and the welcome is a card over its foot.
@@ -365,12 +363,19 @@ export function defineCourse<L extends Lesson, S extends Progress = Progress, C 
       oneFile: oneFile ? { href: asset(oneFile), name: oneFile } : undefined,
       offline: o.offline,
       sections: text ? courseSection({ edits: text, fileName: `${o.id}-course.json`, pieces }) : undefined,
+      code: {
+        lessons: o.lessons,
+        // From the one-file copy on disk, the link points at the live site.
+        link: (code) => `${fromDisk && o.site ? o.site : location.href.split('#')[0]}#/progress/${code}`,
+      },
       ...o.settings,
       about: aboutWith(o.release, o.settings?.about ?? (o.photos ? el('p', {}, el('a', { href: '#/credits' }, 'Credits'), ': who made the photos, and under what licence.') : undefined)),
       store,
       empty,
     }),
   });
+  // A progress code as a link from another device (settings.ts).
+  pages.push({ path: '/progress/:code', view: progressLinkView({ store, lessons: o.lessons, appName: o.title }) });
 
   const labelled = pages.filter((p): p is CoursePage & { label: string } => !!p.label);
   // The review page takes the quiz's place in the menu, or goes before Settings in a menu that had none.

@@ -32,7 +32,7 @@ import { el, type Child } from './dom';
 import { placeCaption, type AnsweredQuestion, type FigureContext, type FigureFactory } from './figure';
 import { closeFootnote, footnoteLegend, footnoteMarker, footnoteProblems, footnoteSet, sideNotes, type FootnoteSet, type Footnotes } from './footnote';
 import { entryLink } from './encyclopedia';
-import { finishLesson, type Progress } from './progress';
+import { finishLesson, markDone, markNotDone, type Progress } from './progress';
 import type { Cue, Talk } from './radio';
 import { blockKey, emptyResume, lessonSignature, resumeFor, type LessonResume } from './resume';
 import type { View } from './router';
@@ -342,12 +342,27 @@ export function lessonView<L extends Lesson, S extends Progress>(o: LessonViewOp
       outlineItems.forEach((li, i) => li.classList.toggle('here', i === here));
     };
 
+    /** Mark the lesson done (or not done) and open it again as it now stands. */
+    const mark = (done: boolean) => {
+      finished = true;
+      clearTimeout(timer);
+      timer = undefined;
+      o.store.update((s) => (done ? markDone(s, lesson.id, new Date()) : markNotDone(s, lesson.id)));
+      nav.replace(`${lessonPath}/${lesson.id}`);
+    };
+    const markRow = el('div.lesson-mark-row', {},
+      el('button.btn.btn-ghost.btn-small.lesson-mark', { type: 'button', onclick: () => mark(!replay) }, replay ? 'Mark not done' : 'Mark as done'),
+      el('p.muted', {}, replay
+        ? 'To work through it again from the start.'
+        : 'Read it on another device, or know it already? Marking it done opens every part.'));
+
     const paper = el('div.paper', {},
       el('div.article-intro', {},
         el('p.eyebrow', {}, lesson.code ? `${noun} ${lesson.code}` : `${noun} ${lesson.n} of ${of(lesson)}`),
         posterTitle,
         el('p.lede', {}, /[.!?]$/.test(lesson.teaches) ? lesson.teaches : lesson.teaches + '.'),
         o.intro?.(lesson),
+        markRow,
         footnoteLegend(Object.values(footnotes).map((n) => n.kind)),
       ),
       article,
@@ -383,9 +398,11 @@ export function lessonView<L extends Lesson, S extends Progress>(o: LessonViewOp
     const gate = (ready: Promise<void>, last: boolean): Promise<void> => {
       const btn = el('button.btn.btn-big', { type: 'button', disabled: true }, last ? 'Finish the lesson' : 'Continue') as HTMLButtonElement;
       const hint = el('p.gate-hint', {}, 'Finish the tasks above to go on.');
-      const box = el('div.gate', {}, hint, btn);
+      const skip = el('button.link-button.gate-mark', { type: 'button', onclick: () => mark(true) }, 'or mark the whole lesson done');
+      const box = el('div.gate', {}, hint, btn, skip);
       article.append(box);
       void ready.then(() => {
+        skip.remove();
         btn.disabled = false;
         hint.textContent = last ? 'Check done.' : 'Done. On to the next part.';
       });

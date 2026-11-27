@@ -6,6 +6,7 @@ import { fromDisk, selfContained } from './asset';
 import { el, type Child } from './dom';
 import { forgetOffline, offlineFiles, saveForOffline, savedCount } from './offline';
 import type { Progress, Units } from './progress';
+import { applyDone, codeProblem, progressCode, readProgressCode, type CodeLesson } from './progress-code';
 import type { View } from './router';
 import type { Store } from './store';
 import { segmented, toast } from './ui';
@@ -37,12 +38,18 @@ export interface SettingsOptions<S extends Progress> {
   sections?: Child;
   /** More, under About, before the erase button. */
   about?: Child;
+  /**
+   * The course's lessons, for the progress code (progress-code.ts): a short
+   * code that carries which lessons are done to another device. `link` makes
+   * the address that opens the code there, such as "<page>#/progress/<code>".
+   */
+  code?: { lessons: readonly CodeLesson[]; link?: (code: string) => string };
   home?: string;
 }
 
 export function settingsView<S extends Progress>(o: SettingsOptions<S>): View {
   const { store } = o;
-  return (root) => {
+  return (root, nav) => {
     const save = store.get();
     const name = el('input', { type: 'text', maxLength: 40, value: save.name, placeholder: 'Your name' }) as HTMLInputElement;
     name.addEventListener('change', () => store.update((s) => ({ ...s, name: name.value.trim() })));
@@ -113,7 +120,10 @@ export function settingsView<S extends Progress>(o: SettingsOptions<S>): View {
             ]
           : null,
         el('h2', {}, 'Progress'),
-        el('p.muted', {}, 'Progress lives in this browser. Save it to a file to move it to another device.'),
+        el('p.muted', {}, o.code
+          ? 'Progress lives in this browser. To use the course on another device as well, take this device’s progress code there, or save everything to a file.'
+          : 'Progress lives in this browser. Save it to a file to move it to another device.'),
+        o.code ? codeSection(store, o.code, () => nav.replace('/settings')) : null,
         el(
           'div.row',
           {},
@@ -139,6 +149,89 @@ export function settingsView<S extends Progress>(o: SettingsOptions<S>): View {
         ),
       ),
     );
+  };
+}
+
+/** Copy text, or select it in `field` for the reader to copy where the clipboard is shut. */
+function copy(text: string, field: HTMLInputElement, done: string): void {
+  const fallback = () => {
+    field.value = text;
+    field.select();
+    toast('Selected: copy it from the box.');
+  };
+  if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(() => toast(done), fallback);
+  else fallback();
+}
+
+/** Marks done the lessons a code names, and says how many that was. */
+export function loadCode<S extends Progress>(store: Store<S>, lessons: readonly CodeLesson[], typed: string): boolean {
+  const read = readProgressCode(lessons, typed);
+  if (!read.ok) {
+    toast(codeProblem(read.why), undefined, 6000);
+    return false;
+  }
+  const before = store.get();
+  const fresh = read.done.filter((id) => !before.lessons[id]?.done);
+  store.update((s) => applyDone(s, read.done, new Date()));
+  toast(fresh.length ? `Marked ${fresh.length} ${fresh.length === 1 ? 'lesson' : 'lessons'} done.` : 'Every lesson in that code was done here already.');
+  return true;
+}
+
+/**
+ * This device's progress code, to copy as it is or as a link, and a box to
+ * type another device's code into. A code only adds lessons done.
+ */
+function codeSection<S extends Progress>(store: Store<S>, c: NonNullable<SettingsOptions<S>['code']>, redraw: () => void): Child {
+  const code = progressCode(c.lessons, store.get());
+  const shown = el('input.progress-code', { type: 'text', readOnly: true, value: code, 'aria-label': 'This device’s progress code' }) as HTMLInputElement;
+  const typed = el('input.progress-code', { type: 'text', placeholder: 'Paste a code', autocapitalize: 'characters', spellcheck: false, 'aria-label': 'Progress code from another device' }) as HTMLInputElement;
+  const add = () => {
+    if (loadCode(store, c.lessons, typed.value)) redraw();
+  };
+  typed.addEventListener('keydown', (e) => e.key === 'Enter' && add());
+  return el('div.code-box', {},
+    el('h3', {}, 'Progress code'),
+    code
+      ? [
+          el('div.row', {}, shown,
+            el('button.btn.btn-small', { type: 'button', onclick: () => copy(code, shown, 'Code copied.') }, 'Copy code'),
+            c.link ? el('button.btn.btn-small.btn-ghost', { type: 'button', onclick: () => copy(c.link!(code), shown, 'Link copied. Open it on the other device.') }, 'Copy link') : null),
+          el('p.muted', {}, 'The code says which lessons are done on this device. Type it into Settings on the other device, or send yourself the link and open it there.'),
+        ]
+      : el('p.muted', {}, 'No lessons are done on this device yet, so there is no code to take elsewhere.'),
+    el('div.row', {}, typed, el('button.btn.btn-small', { type: 'button', onclick: add }, 'Add')),
+    el('p.muted', {}, 'Adding a code marks its lessons done here and changes nothing else. Scores and review cards travel only in a saved file.'),
+  );
+}
+
+/**
+ * The page a progress link opens (`#/progress/<code>`): what it would mark
+ * done, and a button to do it. Nothing changes until the reader says so.
+ */
+export function progressLinkView<S extends Progress>(o: { store: Store<S>; lessons: readonly (CodeLesson & { title?: string })[]; appName: string; home?: string }): View {
+  return (root, nav) => {
+    const home = o.home ?? '/home';
+    const read = readProgressCode(o.lessons, nav.params.code ?? '');
+    const save = o.store.get();
+    const fresh = read.ok ? read.done.filter((id) => !save.lessons[id]?.done) : [];
+    const page = el('div.page.progress-link', {}, el('h1', {}, 'Progress from another device'));
+    if (!read.ok) page.append(el('p', {}, codeProblem(read.why)), el('a.btn', { href: `#${home}` }, 'Home'));
+    else if (!fresh.length) page.append(el('p', {}, `Every lesson this code names is done here already.`), el('a.btn', { href: `#${home}` }, 'Home'));
+    else {
+      const names = fresh.map((id) => o.lessons.find((l) => l.id === id)?.title ?? id);
+      page.append(
+        el('p', {}, `This link marks ${fresh.length} ${fresh.length === 1 ? 'lesson' : 'lessons'} of ${o.appName} done on this device. Nothing else changes.`),
+        el('ul', {}, names.map((n) => el('li', {}, n))),
+        el('div.row', {},
+          el('button.btn', { type: 'button', onclick: () => {
+            o.store.update((s) => applyDone(s, fresh, new Date()));
+            toast(`Marked ${fresh.length} ${fresh.length === 1 ? 'lesson' : 'lessons'} done.`);
+            nav.replace(home);
+          } }, fresh.length === 1 ? 'Mark it done' : 'Mark them done'),
+          el('a.btn.btn-ghost', { href: `#${home}` }, 'Not now')),
+      );
+    }
+    root.append(page);
   };
 }
 

@@ -5,7 +5,9 @@
 import { describe, expect, it } from 'vitest';
 import { courseHome, courseStore, defineCourse } from '../src/app';
 import { figure, frame } from '../src/figure';
-import { prose, type Lesson } from '../src/lesson';
+import { lessonView, prose, type Lesson } from '../src/lesson';
+import type { Store } from '../src/store';
+import type { Progress } from '../src/progress';
 import { courseId, scaffold, squarePng } from '../src/scaffold';
 
 globalThis.IntersectionObserver ??= class { observe() {} disconnect() {} } as unknown as typeof IntersectionObserver;
@@ -15,6 +17,7 @@ const lesson = (id: string, n: number): Lesson => ({
   parts: [{ title: 'One', blocks: [{ type: 'text', text: 'Hi.' }, { type: 'interactive_diagram', id: 'push', caption: 'Push', task: 'Push', goal: 'far' }] }],
 });
 const push = figure(['far'], () => frame(100, 50).node);
+const defineCourseLesson = (lessons: Lesson[], store: Store<Progress>) => lessonView({ lessons, figures: { push }, store, prose: (t) => prose(t, {}) });
 const settle = () => new Promise((r) => setTimeout(r, 0));
 
 describe('defineCourse', () => {
@@ -91,6 +94,40 @@ describe('defineCourse', () => {
     expect(root.querySelector('.lesson-card')!.textContent).toContain('Check: 2 of 3');
     expect(root.querySelector('.lesson-card .btn')!.textContent).toBe('Again');
     expect(root.querySelector('.btn-big')!.textContent).toContain('lesson 2');
+  });
+
+  it('home opens a lesson whose needs are not done, and marks any lesson done or not done', () => {
+    const { store } = courseStore('mark');
+    const lessons = [lesson('a', 1), { ...lesson('b', 2), needs: ['a'] }, { ...lesson('c', 3), needs: ['a'] }];
+    const root = document.createElement('div');
+    const draw = () => {
+      root.replaceChildren();
+      courseHome({ title: 'T', lessons, store })(root, { params: {}, navigate: () => {}, replace: draw });
+    };
+    draw();
+    const card = (id: string) => root.querySelector(`[data-lesson="${id}"] .lesson-card`)!;
+    expect(card('c').querySelector('.lesson-go')!.getAttribute('href')).toBe('#/lesson/c');
+    expect(card('c').textContent).toContain('Better after Lesson 1');
+    (card('c').querySelector('.lesson-mark') as HTMLButtonElement).click();
+    expect(store.get().lessons.c).toMatchObject({ done: true, of: 0 });
+    expect(card('c').textContent).toContain('Done');
+    expect(card('c').querySelector('.lesson-mark')!.textContent).toBe('Mark not done');
+    (card('c').querySelector('.lesson-mark') as HTMLButtonElement).click();
+    expect(store.get().lessons.c).toBeUndefined();
+  });
+
+  it('a lesson can be marked done from its top, which opens every part', () => {
+    const { store } = courseStore('mark-lesson');
+    const root = document.createElement('div');
+    const lessons = [lesson('a', 1)];
+    let at = '';
+    const view = defineCourseLesson(lessons, store);
+    view(root, { params: { id: 'a' }, navigate: () => {}, replace: (p) => (at = p) });
+    const btn = root.querySelector('.lesson-mark-row .lesson-mark') as HTMLButtonElement;
+    expect(btn.textContent).toBe('Mark as done');
+    btn.click();
+    expect(store.get().lessons.a?.done).toBe(true);
+    expect(at).toBe('/lesson/a');
   });
 });
 

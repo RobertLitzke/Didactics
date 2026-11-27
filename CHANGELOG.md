@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.35.0 (2026-11-27)
+
+- No lesson is locked any more. `needs` is advice, like `betterAfter`: a
+  lesson with unmet needs is `soft`, opens, and its card says "Better after
+  ...". The `locked` tree state is gone (breaking for a course that tested
+  for it). Next is still the first trunk lesson whose needs are passed.
+- Mark done and Mark not done: `markDone` and `markNotDone` in `progress`,
+  `markToggle` and `doneLine` in `status`. `courseHome` puts the button on
+  every card in place of Skip; a lesson has one under its lede, and each
+  part's waiting Continue offers "or mark the whole lesson done".
+- A progress code to carry which lessons are done to another device without
+  accounts (`progress-code`): Settings shows it with Copy code and Copy link,
+  takes another device's code, and `#/progress/<code>` opens a page that
+  asks before marking them done. A code only adds.
+
 ## 0.34.0 (2026-11-27)
 
 - The update banner's icon is now Rob's circling arrows on a navy tile, a

@@ -149,6 +149,24 @@ export function skipLesson<S extends Progress>(save: S, id: string): S {
   return { ...save, resume, lessons: { ...save.lessons, [id]: { done: false, best: 0, of: 0, skipped: true } } };
 }
 
+/**
+ * Mark a lesson done without working through it (read on another device, or
+ * known already): it counts as done everywhere, with no check score. A lesson
+ * already done keeps its record.
+ */
+export function markDone<S extends Progress>(save: S, id: string, now: Date): S {
+  if (save.lessons[id]?.done) return save;
+  return finishLesson(save, id, 0, 0, now);
+}
+
+/** Mark a lesson not done (or not skipped): it starts again from the top, with no score and no place kept. */
+export function markNotDone<S extends Progress>(save: S, id: string): S {
+  if (!save.lessons[id] && !save.resume?.[id]) return save;
+  const { [id]: _rec, ...lessons } = save.lessons;
+  const { [id]: _left, ...resume } = save.resume ?? {};
+  return { ...save, lessons, resume };
+}
+
 /** Move a lesson's record to a new id (a lesson renamed or merged), unless the new id has one already. */
 export function moveLesson(p: Progress, from: string, to: string): void {
   const rec = p.lessons[from];

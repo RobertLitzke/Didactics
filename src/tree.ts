@@ -3,11 +3,14 @@
 // pill that opens into its own rail of lessons. A branch of one lesson (a
 // leaf) hangs off its trunk lesson without a pill.
 //
-// What opens when is said per lesson: `needs` are hard (the lesson stays shut
-// until each is passed or skipped), `betterAfter` soft (the lesson opens, but
-// says what to do first). Exactly one lesson is Next: the first open trunk
-// lesson not yet passed, or once the trunk is done, the first open branch
-// lesson. The app draws each lesson's card; this draws the tree around them.
+// Every written lesson opens, in any order: a reader may have done the
+// earlier ones on another device, or know them already. What a lesson builds
+// on is said per lesson, as advice: `needs` (what it rests on) and
+// `betterAfter` (what helps). Both make the lesson "soft", and its card says
+// what to do first. Exactly one lesson is Next: the first trunk lesson not yet
+// passed whose needs are, or once the trunk is done, the first branch lesson
+// with everything before it passed. The app draws each lesson's card; this
+// draws the tree around them.
 
 import { el, type Child } from './dom';
 import { passed, type Progress } from './progress';
@@ -19,9 +22,9 @@ export interface TreeLesson {
   n: number | string;
   /** The branch it is on; left out for the trunk. */
   branch?: string;
-  /** Lessons that must be passed or skipped first. */
+  /** Lessons it rests on. It still opens without them; Next waits for them. */
   needs?: readonly string[];
-  /** Lessons that are best done first; the lesson still opens without them. */
+  /** Lessons that help if done first; the lesson opens without them. */
   betterAfter?: readonly string[];
   /** Not written yet: shown, never opened. */
   coming?: boolean;
@@ -65,14 +68,15 @@ export function lessonCodes(lessons: readonly TreeLesson[], branches: readonly T
   return out;
 }
 
-export type TreeState = 'done' | 'skipped' | 'next' | 'open' | 'soft' | 'locked' | 'coming';
+/** Where a lesson stands. Every state but `coming` opens; `soft` has lessons it is better after (`missing` or `wanting`). */
+export type TreeState = 'done' | 'skipped' | 'next' | 'open' | 'soft' | 'coming';
 
 export interface TreeNode<L extends TreeLesson> {
   lesson: L;
   state: TreeState;
-  /** Hard needs not yet passed, leaving out the trunk lesson just before it (the trunk says that by its order). */
+  /** Its `needs` not yet passed, leaving out the trunk lesson just before it (the trunk says that by its order). */
   missing: L[];
-  /** Soft ones not yet passed. */
+  /** Its `betterAfter` lessons not yet passed. */
   wanting: L[];
 }
 
@@ -82,6 +86,8 @@ export function treeStates<L extends TreeLesson>(lessons: readonly L[], save: Pr
   const unmet = (ids: readonly string[] | undefined) => (ids ?? []).filter((id) => !passed(save, id)).map((id) => byId.get(id)).filter((l): l is L => l !== undefined);
   const out = new Map<string, TreeNode<L>>();
   const trunk = lessons.filter((l) => !l.branch);
+  /** Lessons whose `needs` are all passed: Next is one of these while there are any. */
+  const ready = new Set<string>();
   for (const lesson of lessons) {
     const missing = unmet(lesson.needs);
     const wanting = unmet(lesson.betterAfter);
@@ -89,16 +95,17 @@ export function treeStates<L extends TreeLesson>(lessons: readonly L[], save: Pr
     const state: TreeState = rec?.done ? 'done'
       : rec?.skipped ? 'skipped'
         : lesson.coming ? 'coming'
-          : missing.length ? 'locked'
-            : wanting.length ? 'soft'
-              : 'open';
+          : missing.length || wanting.length ? 'soft'
+            : 'open';
     const before = lesson.branch ? undefined : trunk[trunk.indexOf(lesson) - 1];
     out.set(lesson.id, { lesson, state, missing: missing.filter((l) => l !== before), wanting });
+    if (!missing.length) ready.add(lesson.id);
   }
   const free = (l: L) => ['open', 'soft'].includes(out.get(l.id)!.state);
-  const next = lessons.find((l) => !l.branch && free(l))
+  const next = lessons.find((l) => !l.branch && free(l) && ready.has(l.id))
     ?? lessons.find((l) => l.branch && out.get(l.id)!.state === 'open')
-    ?? lessons.find((l) => l.branch && free(l));
+    ?? lessons.find((l) => l.branch && free(l) && ready.has(l.id))
+    ?? lessons.find(free);
   if (next) out.get(next.id)!.state = 'next';
   return out;
 }

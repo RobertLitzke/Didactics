@@ -4,7 +4,7 @@
 // told apart at a glance and without colour (kit.css, `.go-new` and the rest).
 
 import { el } from './dom';
-import type { Progress } from './progress';
+import { markDone, markNotDone, type Progress } from './progress';
 import { resumeFor, type LessonResume } from './resume';
 
 export type LessonStatus = 'new' | 'started' | 'done';
@@ -43,4 +43,27 @@ const GO: Record<LessonStatus, string> = { new: 'Start', started: 'Continue', do
  */
 export function lessonGo(href: string, status: LessonStatus, word?: string): HTMLElement {
   return el('a.btn.lesson-go', { className: `btn lesson-go go-${status}`, href }, word ?? GO[status]);
+}
+
+/**
+ * The small button beside a lesson's go button that marks it done (for a
+ * lesson read on another device, or known already) or, on one done or
+ * skipped, not done. `change` is the store's update; `after` redraws the page.
+ */
+export function markToggle<S extends Progress>(save: S, id: string, change: (f: (s: S) => S) => unknown, after: () => void): HTMLElement {
+  const rec = save.lessons[id];
+  const undo = rec?.done === true || rec?.skipped === true;
+  return el('button.btn.btn-ghost.btn-small.lesson-mark', {
+    type: 'button',
+    'aria-pressed': String(rec?.done === true),
+    onclick: () => {
+      change((s) => (undo ? markNotDone(s, id) : markDone(s, id, new Date())));
+      after();
+    },
+  }, undo ? 'Mark not done' : 'Mark done');
+}
+
+/** The line under a done lesson's card: its check score, or "Done" for one marked done with no check taken. */
+export function doneLine(rec: { best: number; of: number }, check = 'Check'): string {
+  return rec.of ? `${check}: ${rec.best} of ${rec.of}` : 'Done';
 }

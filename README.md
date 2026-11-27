@@ -147,7 +147,8 @@ pin back before committing.
 | `styles/plain-type.css` | The plain skin, for a course whose display face is a text face: headings keep their case, labels in the body face. Import after kit.css |
 | `kit` | `courseKit(COL)`: a course's `slider` and `prose` coloured by its palette's keys, and `tint(hex, alpha)` |
 | **Lessons** | |
-| `progress` | The shared save fields (`Progress`): lessons done, best scores, units, review, lessons left part way, and the radio's fields (`RadioProgress`) unless made with `emptyProgress(units, { radio: false })`. Also `emptyProgress`, `migrateProgress`, `finishLesson`, `skipLesson`, `passed`, `moveLesson` |
+| `progress` | The shared save fields (`Progress`): lessons done, best scores, units, review, lessons left part way, and the radio's fields (`RadioProgress`) unless made with `emptyProgress(units, { radio: false })`. Also `emptyProgress`, `migrateProgress`, `finishLesson`, `markDone`, `markNotDone`, `skipLesson`, `passed`, `moveLesson` |
+| `progress-code` | A short code for which lessons are done, to carry to another device: `progressCode`, `readProgressCode`, `applyDone`, `cleanCode`, `codeProblem` |
 | `blocks` | The typed blocks of a lesson's JSON (`text`, `key_ideas`, `interactive_diagram`, `diagram`, `quiz`), `isDiagram`, `lessonShapeProblems`; the reference file's (`RefBlock`, `RefSection`, `referenceShapeProblems`) |
 | `lesson` | The lesson JSON types, `prose(text, palette, notes?)`, `lessonView(options)` (the lesson player and its summary), `lessonTexts()`, `lessonProblems()` for content tests, `diagramType(factory)` |
 | `course` | The whole course as one JSON file: `courseFiles`, `exportCourse`, `readCourse`, `injectCourse`, `courseEdits`, `pieceOf`, `upgradeLesson`, `upgradeReference`, `formatJson` (keeps a file's layout); the command line `didactics-course` |
@@ -175,7 +176,7 @@ pin back before committing.
 | `frozen` | Imported first on a gallery page, `?frozen` seeds `Math.random` and fakes the clock, for screenshot diffs; `freezeClock()` |
 | `release` | A course's version and stage (beta or released): `releaseSlip` for a course home (nothing once released), `releaseAbout` for Settings, `releaseProblems` to check a course.json's `release`, `BETA_TEXT`, `CourseRelease`; `defineCourse({ release })` uses both |
 | `tree` | The home page's lesson tree: `treeView`, `treeStates`, `nextLesson`, `onward`, `lessonCodes`, `treeProblems`, `TreeLesson`, `TreeBranch` |
-| `status` | Where the reader stands with a lesson: `lessonStatus` (`'new'`, `'started'`, `'done'`), `placeKept`, `progressLine` ("In progress: part 2 of 5"), `lessonGo(href, status)`, the Start / Continue / Again button in its own colour and mark |
+| `status` | Where the reader stands with a lesson: `lessonStatus` (`'new'`, `'started'`, `'done'`), `placeKept`, `progressLine` ("In progress: part 2 of 5"), `lessonGo(href, status)`, the Start / Continue / Again button in its own colour and mark, `markToggle` (Mark done / Mark not done) and `doneLine` |
 | `place` | `keepPlace(root, key)`: a page of lessons comes back scrolled where it was left, after a lesson, Back or a reload; `restorePlace` |
 | **Practice** | |
 | `srs` | Spaced repetition in Anki's shape, pure functions over plain data: a `Collection` of `Deck`s, `Note`s (basic or multiple choice), `Card`s (new, learning, review, relearning; due, interval, ease, reps, lapses, FSRS stability and difficulty) and a `ReviewLog`. Schedulers `fsrs()` (via ts-fsrs, the default) and `sm2()` (Anki's classic); `answer`, `preview`, `studyQueue` (due first, new ones woven through, daily limits), `nextCard`, `reviewAhead`, `dayCounts`, `totals`, `suspend`, `bury`, `forget`, `addNote`, `removeNote`, `migrateCollection`, `fromLeitner`, `formatGap` |
@@ -984,14 +985,40 @@ type them as `interface MyLesson extends Lesson<FigureId> { … }`.
 
 `treeView` draws the lessons as a trunk running down the page, with each
 branch forking off the trunk lesson it grows from as a pill that opens into
-its own rail. Give each lesson a `branch` (left out on the trunk), hard
-`needs` (shut until each is passed or skipped) and soft `betterAfter` (opens,
-but says what to do first), and mark unwritten ones `coming`. Exactly one
-lesson is Next: the first open trunk lesson, or once the trunk is done, the
-first open branch lesson. The app draws each lesson's card from the
-`TreeNode` it is handed (`state`, and the `missing` and `wanting` lessons;
-`missing` leaves out the trunk lesson just before, which the trunk's order
-already says).
+its own rail. Give each lesson a `branch` (left out on the trunk), `needs`
+(what it rests on) and `betterAfter` (what helps), and mark unwritten ones
+`coming`. Every written lesson opens, whatever is done: a reader may have done
+the earlier ones on another device, or know them already. Unmet `needs` and
+`betterAfter` make a lesson `soft`, and its card says "Better after ...".
+Exactly one lesson is Next: the first trunk lesson not yet passed whose
+`needs` are passed, or once the trunk is done, the first branch lesson with
+everything before it passed. The app draws each lesson's card from the
+`TreeNode` it is handed (`state`, and the `missing` (unmet `needs`) and
+`wanting` (unmet `betterAfter`) lessons; `missing` leaves out the trunk lesson
+just before, which the trunk's order already says).
+
+Beside the go button, `markToggle(save, id, store.update, redraw)` gives the
+small Mark done / Mark not done button (`markDone` and `markNotDone` in
+`progress`), and `doneLine(rec)` the line under a done card: its check score,
+or "Done" for one marked done with no check taken. A lesson can be marked done
+from its own top as well, and each part's Continue offers "or mark the whole
+lesson done" while it waits for the part's tasks. `courseHome` and
+`lessonView` do all of this by themselves.
+
+### Progress on two devices
+
+Progress lives in the browser, with no accounts. Settings shows a progress
+code (`progress-code`): which lessons are done, in about a dozen letters, such
+as `7KQ4-M2X0-9`, with Copy code and Copy link. Typed into Settings on another
+device, or opened there as a link (`#/progress/<code>`, `progressLinkView`,
+which asks before it changes anything), it marks those lessons done there too.
+A code only adds; scores, places kept and review cards travel in the saved
+file. The code is a bit per lesson over the course's lesson ids sorted (the
+`coming` ones too, so writing a lesson leaves codes as they were), in
+Crockford base 32, after two letters of check, so a typo or a code from a
+version with other lessons is refused rather than marking the wrong ones.
+`defineCourse` wires it up; a Settings of the course's own passes
+`code: { lessons, link }` to `settingsView`.
 
 Give a branch a `prefix` and its lessons are named like course codes, P1, P2,
 P3, instead of carrying on the trunk's numbers: `lessonCodes(lessons,

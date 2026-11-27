@@ -1,10 +1,10 @@
 // @vitest-environment happy-dom
-// The lesson tree: which lesson is Next, what hard and soft locks do, and the
+// The lesson tree: which lesson is Next, that every written lesson opens, and the
 // pills that branches fork into.
 
 import { describe, expect, it } from 'vitest';
 import { el } from '../src/dom';
-import { emptyProgress, finishLesson, skipLesson, type Progress } from '../src/progress';
+import { emptyProgress, finishLesson, markDone, markNotDone, skipLesson, type Progress } from '../src/progress';
 import { lessonCodes, nextLesson, onward, treeProblems, treeStates, treeView, type TreeBranch, type TreeLesson } from '../src/tree';
 
 const LESSONS: TreeLesson[] = [
@@ -29,10 +29,35 @@ describe('lesson tree', () => {
     expect(treeProblems([{ id: 'q', n: 1, needs: ['nope'] }], [{ id: 'z', title: '', promise: '', from: 'q' }])).toHaveLength(2);
   });
 
-  it('makes the first open trunk lesson Next, opens soft-locked lessons, keeps hard-locked ones shut', () => {
-    expect(state(emptyProgress())).toEqual({ a: 'next', b: 'locked', c: 'locked', x1: 'soft', x2: 'locked', x3: 'coming', leaf: 'locked' });
+  it('opens every written lesson, says what it is better after, and makes the first ready trunk lesson Next', () => {
+    expect(state(emptyProgress())).toEqual({ a: 'next', b: 'soft', c: 'soft', x1: 'soft', x2: 'soft', x3: 'coming', leaf: 'soft' });
     expect(state(done(emptyProgress(), 'a'))).toMatchObject({ a: 'done', b: 'next', x1: 'soft' });
-    expect(state(done(emptyProgress(), 'a', 'b'))).toMatchObject({ c: 'next', x1: 'open', x2: 'locked' });
+    expect(state(done(emptyProgress(), 'a', 'b'))).toMatchObject({ c: 'next', x1: 'open', x2: 'soft' });
+    // The leaf's need is named on its card; the trunk lesson just before b is not.
+    const nodes = treeStates(LESSONS, emptyProgress());
+    expect(nodes.get('leaf')!.missing.map((l) => l.id)).toEqual(['c']);
+    expect(nodes.get('b')!.missing).toEqual([]);
+  });
+
+  it('keeps Next on a lesson whose needs are met when a later one is done out of order', () => {
+    // c done first (on another device, say): Next is still a, then b.
+    const save = done(emptyProgress(), 'c');
+    expect(state(save)).toMatchObject({ a: 'next', b: 'soft', c: 'done' });
+    expect(nextLesson(LESSONS, done(save, 'a'))?.id).toBe('b');
+  });
+
+  it('marks a lesson done without a score, and not done again from the top', () => {
+    const save = markDone(emptyProgress(), 'b', new Date(0));
+    expect(save.lessons.b).toEqual({ done: true, best: 0, of: 0, finishedAt: '1970-01-01' });
+    expect(state(save)).toMatchObject({ a: 'next', b: 'done', c: 'open' });
+    // Done already: the record and its score stay.
+    const scored = done(emptyProgress(), 'a');
+    expect(markDone(scored, 'a', new Date()).lessons.a.best).toBe(1);
+    const left = { ...scored, resume: { a: { part: 1 } } } as unknown as Progress;
+    const undone = markNotDone(left, 'a');
+    expect(undone.lessons.a).toBeUndefined();
+    expect(undone.resume.a).toBeUndefined();
+    expect(markNotDone(skipLesson(emptyProgress(), 'a'), 'a').lessons.a).toBeUndefined();
   });
 
   it('counts a skipped lesson as passed, and moves Next onto a branch once the trunk is done', () => {
