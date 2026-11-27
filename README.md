@@ -166,6 +166,7 @@ pin back before committing.
 | `resume` | Lessons left part way: `LessonResume`, `lessonSignature`, `resumeFor`, `migrateResume`. `lessonView` uses it by itself |
 | `footnote` | Footnotes that open in a popup, or sit in the margin on a wide screen: `footnoteSet`, `footnoteMarker`, `openFootnote`, `closeFootnote`, `sideNotes`, `footnoteLegend`, `footnoteProblems` |
 | `encyclopedia` | A site-wide encyclopedia of ideas, people, places and things, with a page per course (its one-page glossary): `useEncyclopedia`, `encyclopediaView`, `entryLink` (the `[[words]]` link in lesson text), `readEntries`, `entryIndex`, `encyclopediaProblems`, `entryLinkProblems`; the build serves the data (`vite` `encyclopediaModule`, `readEncyclopedia`) |
+| `field-guide` | The course's field guide at /field-guide (on in `defineCourse` by default): the summary of every lesson done, grouped by trunk and branch, with the figures marked `"guide": true`, printable; `fieldGuideView`, `fieldGuideBody` (inside a page of the course's own), `guideGroups`, `guideFigures`, `inGuide` |
 | `glossary` | `glossaryFromLessons`, `glossaryFromFile`, `mergeGlossary`, `glossaryView({ entries, prose, lesson? })` (search, letter index, A to Z), `glossaryProblems` |
 | `reference` | `referenceView({ sections, store, prose, figures, lessons?, blocks?, glossary? })`, a reference page of sections tied to lessons (text, terms, tables, steps, live figures, the glossary, and the course's own block types); `referenceProblems` |
 | `photos` | The credit half of a photo library: `LICENSES`, the `Photo` fields every photo needs (a course extends it), `credit(photo)`, `photoFigure(photo, src, { alt?, mirrored?, aspect?, position? })` (the picture over its credit, styled by kit.css), `stillPhoto({ find, src })` (the figure a lesson names a photo in by id), `creditsView({ photos, name?, intro?, after? })`, `photoProblems`. A photo is one kind of picture: the record carries `kind` and `changes` (didactics/pictures) and the credit says both |
@@ -633,7 +634,7 @@ Every block has a `type` (`blocks.ts`):
 | --- | --- | --- |
 | `text` | `text` | A paragraph |
 | `key_ideas` | `title`, `points` | The few ideas to hold on to, set apart |
-| `interactive_diagram` | `id`, `caption`, `task?`, `goal?`, `options?`, `aspect_ratio?` | A live figure the course draws (made with `figure`) |
+| `interactive_diagram` | `id`, `caption`, `task?`, `goal?`, `options?`, `aspect_ratio?`, `guide?` | A live figure the course draws (made with `figure`) |
 | `diagram` | the same | A still (a plain factory) |
 | `quiz` | the same | A quiz or the check (made with `quiz` or `check`) |
 
@@ -654,6 +655,32 @@ paper, with the check's score; it also heads the lesson whenever it is opened
 again. A lesson from before 0.14.0, with `learned` and `next`, is read with
 `learned` as its summary (`upgradeSummary`, applied to loaded course files
 too).
+
+### The field guide
+
+Every course gets a page at `/field-guide`, in the menu as "Field guide"
+before the encyclopedia and Review, that the reader earns as they go: each
+lesson marked done (finished, or marked done on the home page; a skipped
+lesson is not) adds its summary points under its name, the trunk first and
+then each branch the reader has started, in its colour. Before anything is
+done it says how it fills in and links to the next lesson. A button prints
+it or saves it as a PDF: on paper it is black on white, without the menu,
+the buttons or the count of lessons still to come, and no lesson is split
+across two pages. It reads the summaries from the lessons `defineCourse`
+is given, with any edits loaded in Settings, so a change to a summary shows
+in both places.
+
+A figure goes in only when its block says so: `"guide": true` on a
+`diagram` or `interactive_diagram` (never a quiz) puts it under the
+lesson's summary, drawn by the same code with the same `options` and its
+`caption`. Keep it to the few worth keeping as a reference, such as a
+photo of a mineral or a chart of the rock families; a portrait rarely is.
+
+`fieldGuide: false` turns the page off, and `{ label, intro }` renames it or
+changes its opening words. A course that shows the guide inside a page of its
+own (Clouds, as a tab of its own field guide) passes `fieldGuide: false` and
+appends `fieldGuideBody({ title, lessons, branches, store, prose, figures,
+heading: false })`, calling its `close` when the page goes.
 
 Lessons written in the earlier shape (`"kind": "text" | "key" | "figure"`)
 convert with `npx didactics-course upgrade <folder>`, or `upgradeLesson` in

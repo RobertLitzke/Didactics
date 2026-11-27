@@ -1178,3 +1178,72 @@ body.sheet-up { overflow: hidden; }
 .progress-code { font: 600 1rem/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0.08em; text-transform: uppercase; width: 11em; max-width: 100%; padding: 8px 10px; }
 .progress-code::placeholder { text-transform: none; letter-spacing: 0; font-family: inherit; font-weight: 400; }
 .progress-link .btn-ghost { color: var(--text); box-shadow: inset 0 0 0 2px var(--muted); }
+
+/* ---- Field guide (field-guide.ts) ------------------------------------- */
+/* Each lesson done is a card on paper: its name, its summary points and any
+   figure marked for the guide. Branches carry their colour down the left
+   edge. On paper (print) everything is black on white, one lesson never
+   split across pages, without the menu, the buttons or what is still to come. */
+.fg-top { margin-bottom: 6px; }
+.fg-course { font: 600 0.8rem/1.2 var(--display); letter-spacing: 0.16em; text-transform: uppercase; color: var(--sun); margin: 0 0 4px; }
+.fg-intro { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 8px; }
+.fg-intro p { margin: 0; color: var(--muted); }
+.fg-empty { background: var(--bg-2); border-radius: var(--radius); padding: 16px 18px; margin: 16px 0; }
+.fg-empty .btn { margin-top: 4px; }
+.fg-group-title { display: flex; flex-direction: column; gap: 2px; }
+.fg-group-title span { font: 400 0.9rem/1.35 var(--font); color: var(--muted); }
+.fg-lesson {
+  background: var(--paper); color: var(--ink); border-radius: var(--radius);
+  padding: 12px 16px 6px; margin: 12px 0;
+  border-left: 5px solid var(--fg-branch, var(--sun));
+}
+.fg-head { display: flex; align-items: baseline; gap: 4px 10px; flex-wrap: wrap; }
+.fg-code { font: 600 0.78rem/1.2 var(--display); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-soft); margin: 0; }
+.fg-head h3 { margin: 0 0 4px; font-size: 1.1rem; }
+.fg-head a { color: var(--ink); text-decoration: none; }
+.fg-head a:hover { text-decoration: underline; }
+.fg-points { margin: 0; padding: 0; list-style: none; }
+.fg-points li { padding: 7px 0; border-top: 1px solid color-mix(in srgb, var(--ink) 12%, transparent); }
+.fg-points p { margin: 0; font-size: 0.95rem; line-height: 1.5; }
+.fg-points b.tint { color: inherit !important; }
+.fg-points a { color: var(--rose); }
+.fg-none { color: var(--ink-soft); font-size: 0.9rem; }
+.fg-figs { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; margin: 10px 0 12px; align-items: start; }
+.fg-fig { margin: 0; }
+.fg-fig .photo, .fg-fig .fig-svg { background: transparent; }
+.fg-fig .credit, .fg-fig .credit a { color: var(--ink-soft); }
+.fg-caption { padding: 4px 0 0; }
+.fg-fig .photo figcaption { padding: 4px 0 0; background: transparent; }
+.fg-caption p { margin: 0; font-size: 0.85rem; color: var(--ink-soft); }
+.fg-waiting { color: var(--muted); font-size: 0.9rem; margin: 4px 2px 0; }
+.fg-print-foot { display: none; }
+
+@media print {
+  :root:has(.field-guide) {
+    --paper: #fff; --ink: #000; --ink-soft: #444; --rose: #000; --text: #000; --muted: #444;
+    --bg: #fff; --bg-2: #fff;
+  }
+  :root:has(.field-guide) body { background: #fff; color: #000; min-height: 0; }
+  body:has(.field-guide) .topbar,
+  body:has(.field-guide) .navtabs,
+  body:has(.field-guide) .navmenu,
+  body:has(.field-guide) .update-banner,
+  body:has(.field-guide) .toast,
+  .field-guide .fg-actions,
+  .field-guide .fg-waiting,
+  .field-guide .fg-empty .btn,
+  .field-guide button,
+  .field-guide input { display: none !important; }
+  .fg-page { max-width: none; padding: 0; }
+  .field-guide h1, .field-guide h2, .fg-course, .fg-group-title span { color: #000; }
+  .fg-group-title { break-after: avoid; }
+  .fg-lesson { break-inside: avoid; border-radius: 0; border-left-width: 3px; padding: 6px 0 4px 12px; margin: 10px 0; box-shadow: none; }
+  .fg-points li { padding: 4px 0; }
+  .fg-points p { font-size: 10.5pt; }
+  .fg-figs { grid-template-columns: repeat(auto-fill, minmax(5.2cm, 1fr)); gap: 8px; margin: 6px 0; }
+  .fg-fig img { max-height: 5.5cm; object-fit: cover; }
+  .fg-caption p { font-size: 8.5pt; }
+  .fg-fig .credit { font-size: 7pt; }
+  .fg-print-foot { display: block; margin-top: 16px; font-size: 9pt; color: #444; }
+  .field-guide a { color: #000; text-decoration: none; }
+}

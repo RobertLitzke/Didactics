@@ -92,7 +92,7 @@ describe('the review page', () => {
     location.hash = '';
     const course = defineCourse({ id: 'skies', title: 'Skies', lessons: [lesson('a', 1)], figures, prose: (t) => prose(t, {}), menu: ['/home', '/quiz', '/settings'] });
     await settle();
-    expect([...document.querySelectorAll('.navmenu nav a')].map((o) => o.textContent)).toEqual(['Home', 'Review', 'Settings']);
+    expect([...document.querySelectorAll('.navmenu nav a')].map((o) => o.textContent)).toEqual(['Home', 'Field guide', 'Review', 'Settings']);
 
     course.router.navigate('/lesson/a');
     await settle();

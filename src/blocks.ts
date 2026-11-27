@@ -34,6 +34,12 @@ export interface DiagramBlock<F extends string = string> {
   options?: Record<string, unknown>;
   /** Width over height of the placeholder shown while the id has no code. */
   aspect_ratio?: number;
+  /**
+   * Also show it in the course's field guide (field-guide.ts), under the
+   * lesson's summary, once the lesson is done. For the few figures worth
+   * keeping as a reference, such as a photo of a mineral; never a quiz.
+   */
+  guide?: boolean;
 }
 
 export type Block<F extends string = string> =
@@ -85,6 +91,8 @@ export function lessonShapeProblems(raw: unknown, where: string): string[] {
         if (!str(block.id) || !block.id) out.push(`${bat}: a ${block.type} needs an "id"`);
         if (!str(block.caption)) out.push(`${bat}: a ${block.type} needs a "caption"`);
         if (block.aspect_ratio !== undefined && !(typeof block.aspect_ratio === 'number' && block.aspect_ratio > 0)) out.push(`${bat}: "aspect_ratio" should be a number above 0`);
+        if (block.guide !== undefined && typeof block.guide !== 'boolean') out.push(`${bat}: "guide" should be true or false`);
+        else if (block.guide === true && block.type === 'quiz') out.push(`${bat}: a quiz cannot go in the field guide`);
       }
     });
   });

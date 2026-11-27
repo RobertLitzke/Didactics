@@ -19,6 +19,12 @@ export interface DiagramBlock<F extends string = string> {
     options?: Record<string, unknown>;
     /** Width over height of the placeholder shown while the id has no code. */
     aspect_ratio?: number;
+    /**
+     * Also show it in the course's field guide (field-guide.ts), under the
+     * lesson's summary, once the lesson is done. For the few figures worth
+     * keeping as a reference, such as a photo of a mineral; never a quiz.
+     */
+    guide?: boolean;
 }
 export type Block<F extends string = string> = 
 /** A paragraph of the article. */

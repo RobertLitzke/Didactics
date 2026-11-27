@@ -12,6 +12,7 @@ import { assetFrom, fromDisk } from './asset';
 import { courseEdits, lessonPieces, type CourseEdits, type CourseEditsOptions, type CoursePiece, type LessonPiecesOptions } from './course';
 import { courseSection } from './course-view';
 import { el, type Child } from './dom';
+import { fieldGuideView } from './field-guide';
 import { encyclopediaView, useEncyclopedia, type EncyclopediaData } from './encyclopedia';
 import type { FootnoteSet } from './footnote';
 import type { FigureFactory } from './figure';
@@ -139,6 +140,14 @@ export interface CourseOptions<L extends Lesson, S extends Progress, C extends C
    * download (review-view.ts). On by default; false for none.
    */
   review?: false | (Pick<ReviewViewOptions<C, S>, 'blurb' | 'sitting' | 'html' | 'fileName'> & { label?: string });
+  /**
+   * The field guide at /field-guide, in the menu as "Field guide": the
+   * summary of every lesson done, and the figures marked "guide": true,
+   * growing as the reader goes, to print or save as a PDF (field-guide.ts).
+   * On by default; false for none, as for a course that shows it inside a
+   * page of its own (fieldGuideBody).
+   */
+  fieldGuide?: false | { label?: string; intro?: Child };
   /** A glossary page at /glossary: the lessons' technical footnotes, and `entries` before them. */
   glossary?: { entries?: GlossaryEntry[]; label?: string };
   /**
@@ -328,6 +337,13 @@ export function defineCourse<L extends Lesson, S extends Progress = Progress, C 
     },
     ...(o.pages ?? []),
   ];
+  if (o.fieldGuide !== false) {
+    pages.push({
+      path: '/field-guide',
+      label: o.fieldGuide?.label ?? 'Field guide',
+      view: fieldGuideView({ title: o.title, lessons: o.lessons, branches: o.branches, store, prose: o.prose, figures: o.figures, lessonPath, noun: o.lesson?.noun, intro: o.fieldGuide?.intro }),
+    });
+  }
   if (o.review !== false) {
     const r = o.review ?? {};
     pages.push({
@@ -390,6 +406,11 @@ export function defineCourse<L extends Lesson, S extends Progress = Progress, C 
   if (menu && o.encyclopedia && !menu.includes('/encyclopedia')) {
     const at = [menu.indexOf('/review'), menu.indexOf('/settings')].find((i) => i >= 0) ?? -1;
     menu = at < 0 ? [...menu, '/encyclopedia'] : [...menu.slice(0, at), '/encyclopedia', ...menu.slice(at)];
+  }
+  // The field guide goes before the encyclopedia, Review or Settings.
+  if (menu && o.fieldGuide !== false && !menu.includes('/field-guide')) {
+    const at = [menu.indexOf('/encyclopedia'), menu.indexOf('/review'), menu.indexOf('/settings')].find((i) => i >= 0) ?? -1;
+    menu = at < 0 ? [...menu, '/field-guide'] : [...menu.slice(0, at), '/field-guide', ...menu.slice(at)];
   }
   const nav: NavLink[] = (menu ? menu.map((path) => labelled.find((p) => p.path === path)).filter((p) => !!p) : labelled)
     .map((p) => ({ path: p.path, label: p.label }));

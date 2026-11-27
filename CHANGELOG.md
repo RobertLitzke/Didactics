@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.39.0 (2026-11-27)
+
+- A field guide in every course (`field-guide`): a page at /field-guide,
+  in the menu before the encyclopedia and Review, with the summary of every
+  lesson done, grouped by trunk and branch, that prints or saves as a PDF
+  in black on white. A figure joins it when its block says `"guide": true`.
+  On in `defineCourse` by default; `fieldGuide: false` turns it off, and
+  `fieldGuideBody` puts it inside a page of the course's own.
+- `DiagramBlock` gains `guide?`; `lessonShapeProblems` refuses it on a quiz.
+
 ## 0.38.0 (2026-11-27)
 
 - Effort badges: new modules `effort` (no DOM, also in `lib/` for Node) and
