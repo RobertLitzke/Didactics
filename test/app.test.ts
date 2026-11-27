@@ -92,6 +92,8 @@ describe('defineCourse', () => {
     courseHome({ title: 'T', lessons: [lesson('a', 1), lesson('b', 2)], store })(root, { params: {}, navigate: () => {}, replace: () => {} });
     expect(root.querySelector('.lesson-card')!.textContent).toContain('Check: 2 of 3');
     expect(root.querySelector('.lesson-card .btn')!.textContent).toBe('Again');
+    // The lesson not done carries its effort badge; the done one does not.
+    expect([...root.querySelectorAll('.lesson-card .effort')].map((e) => e.textContent)).toEqual(['~2 min · 1 lab']);
     expect(root.querySelector('.btn-big')!.textContent).toContain('lesson 2');
   });
 

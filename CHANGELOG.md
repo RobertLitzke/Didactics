@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.38.0 (2026-11-27)
+
+- Effort badges: new modules `effort` (no DOM, also in `lib/` for Node) and
+  `effort-badge`. A lesson's minutes are estimated per part from its JSON
+  (words at 180 a minute, 2 minutes a live figure, half a still, 2 a quiz)
+  with its count of labs, and shown as "~14 min · 3 labs", or "~6 min left"
+  from the part a reader left it at. `courseHome` puts the badge on every
+  lesson card not done.
+
 ## 0.37.1 (2026-11-27)
 
 - The top bar keeps the page menu whole on a phone: a long course title

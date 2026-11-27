@@ -30,6 +30,7 @@ import { appShell, versionFoot, type AppShell, type NavLink } from './shell';
 import { showSplash, type SplashOptions } from './splash';
 import { createStore, type Store } from './store';
 import { keepPlace } from './place';
+import { effortBadge } from './effort-badge';
 import { doneLine, lessonGo, lessonStatus, markToggle, progressLine } from './status';
 import { nextLesson, treeView, type TreeBranch, type TreeNode } from './tree';
 import type { UpdateBannerText, UpdateCheck } from './update';
@@ -270,7 +271,7 @@ export function courseHome<L extends Lesson, S extends Progress>(o: {
         : null;
       const standing = l.coming ? 'new' : lessonStatus(save, l);
       return el('div.lesson-card', { className: `lesson-card stand-${standing}${state === 'next' ? ' next' : ''}` },
-        el('div', {}, el('h3', {}, l.title), el('p', {}, l.teaches), status ? el('p.score', {}, status) : null),
+        el('div', {}, el('h3', {}, l.title), el('p', {}, l.teaches), state === 'done' || l.coming ? null : effortBadge(save, l), status ? el('p.score', {}, status) : null),
         state !== 'coming' ? el('div.lesson-actions', {},
           lessonGo(`#${path}/${l.id}`, standing),
           markToggle(save, l.id, o.store.update, () => nav.replace('/home'))) : null);

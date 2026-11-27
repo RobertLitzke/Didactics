@@ -176,6 +176,8 @@ pin back before committing.
 | `frozen` | Imported first on a gallery page, `?frozen` seeds `Math.random` and fakes the clock, for screenshot diffs; `freezeClock()` |
 | `release` | A course's version and stage (beta or released): `releaseSlip` for a course home (nothing once released), `releaseAbout` for Settings, `releaseProblems` to check a course.json's `release`, `BETA_TEXT`, `CourseRelease`; `defineCourse({ release })` uses both |
 | `tree` | The home page's lesson tree: `treeView`, `treeStates`, `nextLesson`, `onward`, `lessonCodes`, `treeProblems`, `TreeLesson`, `TreeBranch` |
+| `effort` | A lesson's estimated minutes per part and its count of labs (live figures), from its JSON: `lessonEffort`, `minutesFrom`, `effortLine` ("~14 min · 3 labs", "~6 min left"); runs in Node |
+| `effort-badge` | `effortBadge(save, lesson)`, that line as a badge on a lesson card, from where the reader left it |
 | `status` | Where the reader stands with a lesson: `lessonStatus` (`'new'`, `'started'`, `'done'`), `placeKept`, `progressLine` ("In progress: part 2 of 5"), `lessonGo(href, status)`, the Start / Continue / Again button in its own colour and mark, `markToggle` (Mark done / Mark not done) and `doneLine` |
 | `place` | `keepPlace(root, key)`: a page of lessons comes back scrolled where it was left, after a lesson, Back or a reload; `restorePlace` |
 | **Practice** | |
@@ -1013,6 +1015,15 @@ or "Done" for one marked done with no check taken. A lesson can be marked done
 from its own top as well, and each part's Continue offers "or mark the whole
 lesson done" while it waits for the part's tasks. `courseHome` and
 `lessonView` do all of this by themselves.
+
+Each card not done also carries an effort badge, `effortBadge(save, lesson)`
+from `effort-badge`: "~14 min · 3 labs" for a lesson not begun, "~6 min left"
+for one left part way. `effort` works it out from the lesson's JSON with no
+DOM (`lessonEffort`, `effortLine`; compiled into `lib/` so the catalog runs it
+at build time for its desk): the words at 180 a minute (text, key ideas,
+captions, tasks), 2 minutes for each live figure (a lab), half a minute for
+each still and 2 for each quiz, kept per part. `courseHome` adds the badge by
+itself; a course drawing its own cards calls `effortBadge`.
 
 ### Progress on two devices
 
