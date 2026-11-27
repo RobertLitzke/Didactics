@@ -22,13 +22,19 @@
 // Lesson text links to an entry with [[words]], which finds the entry by its
 // title or one of its other names, or [[words|@id]] for an entry by id. A tap
 // opens a small card beside the words; the card opens the entry's page.
+//
+// A course with no file of its own still has an entry, made from its
+// course.json (subtitle and summary), and every course's own terms (its
+// technical footnotes and glossary) join its encyclopedia as entries of kind
+// "term", so turning the encyclopedia on never shows an empty page.
 
 import { el, type Child } from './dom';
 import { closeFootnote, footnoteMore, openPopover } from './footnote';
-import { glossaryMore, sortKey } from './glossary';
+import { glossaryMore, sortKey, type GlossaryEntry } from './glossary';
 import type { View } from './router';
 
-export type EntryKind = 'idea' | 'person' | 'place' | 'thing' | 'course';
+/** A "term" is one of a course's own glossary terms, made into an entry at run time (termEntries); files never hold one. */
+export type EntryKind = 'idea' | 'person' | 'place' | 'thing' | 'course' | 'term';
 
 /** A lesson, in any course, that teaches what an entry is about. */
 export interface EntryLesson {
@@ -93,6 +99,9 @@ export interface EncyclopediaCourse {
   title: string;
   /** Its icon, from the course's folder ("icons/icon.svg"). */
   icon?: string;
+  /** Its subtitle and catalog summary (course.json), for the entry of a course with no file of its own. */
+  subtitle?: string;
+  summary?: string;
   /** Where its lessons are, if not /lesson (course.json "lessonPath"). */
   lessonPath?: string;
   /** Its lessons' titles, by id. */
@@ -122,6 +131,42 @@ export function readEntries(data: EncyclopediaData): Entry[] {
     }
   }
   return out.sort((a, b) => sortKey(a.title).localeCompare(sortKey(b.title), 'en', { numeric: true }));
+}
+
+/**
+ * A course's entry when it has no file of its own (or a file with no
+ * "course"): its title, its subtitle as the line and its summary as the text.
+ */
+export function courseEntry(data: EncyclopediaData, course: string): Entry | undefined {
+  const c = data.courses[course];
+  if (!c) return undefined;
+  return { id: course, kind: 'course', title: c.title, line: c.subtitle ?? c.title, text: c.summary ? [c.summary] : [], see: [], learn: [], home: course };
+}
+
+/**
+ * A course's own terms (glossary entries: its technical footnotes, its
+ * glossary file) as entries of kind "term", each with the lesson that
+ * introduces it. A term with the name of an entry in `taken` is left out,
+ * since the written entry says more.
+ */
+export function termEntries(course: string, terms: readonly GlossaryEntry[], taken?: EntryIndex): Entry[] {
+  const out: Entry[] = [];
+  const ids = new Set<string>();
+  const names = new Set<string>();
+  for (const t of terms) {
+    const key = sortKey(t.term);
+    if (!key || names.has(key) || taken?.byName(t.term)) continue;
+    names.add(key);
+    const base = `term-${t.id.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`;
+    let id = base;
+    for (let n = 2; ids.has(id); n++) id = `${base}-${n}`;
+    ids.add(id);
+    const text = t.text.replace(/\[\^[\w-]+\]/g, '').trim();
+    const line = firstSentence(text);
+    const rest = text.slice(line.length).trim();
+    out.push({ id, kind: 'term', title: t.term, ...(t.also?.length ? { also: t.also } : {}), line, text: rest ? [rest] : [], learn: t.lesson ? [{ course, lesson: t.lesson }] : [], home: course });
+  }
+  return out;
 }
 
 /** Finds entries by id, or by title or another name. */
@@ -178,6 +223,8 @@ export interface EncyclopediaOptions {
   lessonHref?: (id: string) => string;
   /** Where another course's folder is, from this course's page: default `../<course>/`. */
   courseHref?: (course: string) => string;
+  /** This course's own terms (its technical footnotes and glossary), which join it as entries of kind "term"; read when the entries are first needed. */
+  terms?: readonly GlossaryEntry[] | (() => readonly GlossaryEntry[]);
 }
 
 export interface Encyclopedia extends EncyclopediaOptions {
@@ -191,6 +238,22 @@ export interface Encyclopedia extends EncyclopediaOptions {
 let current: Encyclopedia | undefined;
 
 /**
+ * Every entry a course shows: the files' entries, an entry for each course
+ * that has none, and this course's terms. Names go to the files' entries
+ * first, so a [[link]] finds the same entry the content test checked.
+ */
+function siteIndex(o: EncyclopediaOptions): EntryIndex {
+  const written = readEntries(o.data);
+  const base = entryIndex(written);
+  const courses = Object.keys(o.data.courses).filter((c) => !base.byId(c)).map((c) => courseEntry(o.data, c)).filter((e): e is Entry => !!e);
+  const terms = termEntries(o.course, (typeof o.terms === 'function' ? o.terms() : o.terms) ?? [], base);
+  const ordered = [...written, ...courses, ...terms];
+  const idx = entryIndex(ordered);
+  const all = [...ordered].sort((a, b) => sortKey(a.title).localeCompare(sortKey(b.title), 'en', { numeric: true }));
+  return { ...idx, all };
+}
+
+/**
  * Makes `o` the encyclopedia that [[links]] in lesson text open, and that the
  * glossary and technical notes point into. The entries are read the first
  * time they're needed, so course edits applied at start-up are in them.
@@ -202,24 +265,27 @@ export function useEncyclopedia(o: EncyclopediaOptions): Encyclopedia {
   const courseHref = o.courseHref ?? ((c: string) => `../${c}/`);
   const e: Encyclopedia = {
     ...o,
-    index: () => (index ??= entryIndex(readEntries(o.data))),
+    index: () => (index ??= siteIndex(o)),
     href: (id) => `#${path}/${id}`,
     lesson: (course, lesson) => (course === o.course ? lessonHref(lesson) : `${courseHref(course)}#${o.data.courses[course]?.lessonPath ?? '/lesson'}/${lesson}`),
   };
   current = e;
   footnoteMore.more = (note) => {
     if (note.kind !== 'technical') return null;
-    const hit = e.index().byName(note.title);
+    const hit = written(e.index().byName(note.title));
     return hit ? el('p.fn-more', {}, el('a', { href: e.href(hit.id) }, `${hit.title} in the encyclopedia ›`)) : null;
   };
   glossaryMore.href = (term) => {
-    const hit = e.index().byName(term);
+    const hit = written(e.index().byName(term));
     return hit && e.href(hit.id);
   };
   return e;
 }
 
-const KIND_LABEL: Record<EntryKind, string> = { idea: 'Idea', person: 'Person', place: 'Place', thing: 'Thing', course: 'Course' };
+/** A written entry, not one made from a term: a footnote or glossary term doesn't point to its own copy. */
+const written = (e: Entry | undefined) => (e && e.kind !== 'term' ? e : undefined);
+
+const KIND_LABEL: Record<EntryKind, string> = { idea: 'Idea', person: 'Person', place: 'Place', thing: 'Thing', course: 'Course', term: 'Term' };
 
 /**
  * The node for [[words]] or [[words|@id]] in text: a link that opens the
@@ -391,7 +457,7 @@ function listView(enc: Encyclopedia, idx: EntryIndex, asset: (p: string) => stri
     let n = 0;
     for (const r of rows) {
       const f = listState.filter;
-      const kindOk = f === 'all' || r.e.kind === f || (f === 'place' && r.e.kind === 'thing');
+      const kindOk = f === 'all' || r.e.kind === f || (f === 'place' && r.e.kind === 'thing') || (f === 'idea' && r.e.kind === 'term');
       // A search looks through every course.
       const hit = kindOk && (q ? r.hay.includes(q) : !listState.mine || mineOf(r.e) || r.e.kind === 'course');
       r.row.hidden = !hit;
@@ -406,7 +472,7 @@ function listView(enc: Encyclopedia, idx: EntryIndex, asset: (p: string) => stri
   const node = el('nav.ency-list', { 'aria-label': 'Entries' },
     el('h1.ency-heading', {}, el('a', { href: enc.href('') .slice(0, -1) }, 'Encyclopedia')),
     enc.data.courses[enc.course] && idx.byId(enc.course) && on !== enc.course
-      ? el('a.ency-course-link', { href: enc.href(enc.course) }, el('b', {}, enc.data.courses[enc.course].title), ' at a glance: its people, ideas and tables ›')
+      ? el('a.ency-course-link', { href: enc.href(enc.course) }, el('b', {}, enc.data.courses[enc.course].title), courseFile(enc, enc.course)?.course ? ' at a glance: its people, ideas and tables ›' : ' at a glance: its terms ›')
       : null,
     el('div.ency-tools', {}, search, filters, scope),
     scroller);
@@ -463,10 +529,15 @@ function entryView(enc: Encyclopedia, idx: EntryIndex, e: Entry, asset: (p: stri
   return node;
 }
 
-/** A course's page: its people, ideas and things, a line each, and its tables. */
+const courseFile = (enc: Encyclopedia, course: string) => Object.entries(enc.data.files).find(([p]) => fileCourse(p) === course)?.[1];
+
+/**
+ * A course's page: its people, ideas and things, a line each, and its
+ * tables. A course with no list of its own shows the entries from other
+ * courses that send readers to it, and its own terms.
+ */
 function courseGlossary(enc: Encyclopedia, idx: EntryIndex, e: Entry): HTMLElement {
-  const file = Object.entries(enc.data.files).find(([p]) => fileCourse(p) === e.id)?.[1];
-  const c = file?.course;
+  const c = courseFile(enc, e.id)?.course;
   const group = (title: string, ids: string[] | undefined) => {
     const list = (ids ?? []).map((i) => idx.byId(i)).filter((x): x is Entry => !!x);
     if (!list.length) return null;
@@ -480,7 +551,12 @@ function courseGlossary(enc: Encyclopedia, idx: EntryIndex, e: Entry): HTMLEleme
       el('thead', {}, el('tr', {}, t.columns.map((h) => el('th', { scope: 'col' }, h)))),
       el('tbody', {}, t.rows.map((r) => el('tr', {}, r.map((cell, i) => (i === 0 ? el('th', { scope: 'row' }, enc.prose(cell)) : el('td', {}, enc.prose(cell))))))))),
     t.note ? el('p.ency-table-note', {}, t.note) : null));
-  return el('div.ency-glossary', {}, group('People', c?.people), group('Ideas', c?.ideas), group('Places and things', c?.things), tables);
+  if (!c) {
+    const here = idx.all.filter((x) => x.kind !== 'course' && x.kind !== 'term' && x.home !== e.id && (x.learn ?? []).some((l) => l.course === e.id));
+    const terms = idx.all.filter((x) => x.kind === 'term' && x.home === e.id);
+    return el('div.ency-glossary', {}, group('From other courses', here.map((x) => x.id)), group('Terms', terms.map((x) => x.id)));
+  }
+  return el('div.ency-glossary', {}, group('People', c.people), group('Ideas', c.ideas), group('Places and things', c.things), tables);
 }
 
 // ---- Checks ----------------------------------------------------------------

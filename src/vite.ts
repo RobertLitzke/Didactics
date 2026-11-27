@@ -86,16 +86,16 @@ export const ENCYCLOPEDIA_MODULE = 'virtual:didactics/encyclopedia';
  * in `dir`, by path "encyclopedia/<name>.json", and every course in a folder
  * of `courses` that has a course.json: its title, icon and lessons' titles.
  */
-export function readEncyclopedia(dir: string, courses: string): { files: Record<string, unknown>; courses: Record<string, { title: string; icon?: string; lessonPath?: string; lessons: Record<string, string> }> } {
+export function readEncyclopedia(dir: string, courses: string): { files: Record<string, unknown>; courses: Record<string, { title: string; subtitle?: string; summary?: string; icon?: string; lessonPath?: string; lessons: Record<string, string> }> } {
   const files: Record<string, unknown> = {};
   if (existsSync(dir)) {
     for (const f of readdirSync(dir).filter((n) => n.endsWith('.json')).sort()) files[`encyclopedia/${f}`] = JSON.parse(readFileSync(join(dir, f), 'utf8'));
   }
-  const out: Record<string, { title: string; icon?: string; lessonPath?: string; lessons: Record<string, string> }> = {};
+  const out: Record<string, { title: string; subtitle?: string; summary?: string; icon?: string; lessonPath?: string; lessons: Record<string, string> }> = {};
   for (const folder of readdirSync(courses).sort()) {
     const meta = join(courses, folder, 'course.json');
     if (!existsSync(meta)) continue;
-    const c = JSON.parse(readFileSync(meta, 'utf8')) as { title: string; icon?: string; lessons?: string; lessonPath?: string };
+    const c = JSON.parse(readFileSync(meta, 'utf8')) as { title: string; subtitle?: string; summary?: string; icon?: string; lessons?: string; lessonPath?: string };
     const lessons: Record<string, string> = {};
     const ldir = c.lessons ? join(courses, folder, c.lessons) : '';
     if (ldir && existsSync(ldir)) {
@@ -104,7 +104,7 @@ export function readEncyclopedia(dir: string, courses: string): { files: Record<
         if (l.id && l.title) lessons[l.id] = l.title;
       }
     }
-    out[folder] = { title: c.title, icon: c.icon?.replace(/^public\//, ''), ...(c.lessonPath ? { lessonPath: c.lessonPath } : {}), lessons };
+    out[folder] = { title: c.title, ...(c.subtitle ? { subtitle: c.subtitle } : {}), ...(c.summary ? { summary: c.summary } : {}), icon: c.icon?.replace(/^public\//, ''), ...(c.lessonPath ? { lessonPath: c.lessonPath } : {}), lessons };
   }
   return { files, courses: out };
 }

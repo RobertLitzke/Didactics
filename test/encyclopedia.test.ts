@@ -123,6 +123,43 @@ describe('encyclopedia', () => {
     expect(root.querySelector('.ency-main h2')?.textContent).toBe('Geology');
     expect([...root.querySelectorAll('.ency-gloss h3')].map((h) => h.textContent)).toEqual(['People', 'Ideas', 'Eras']);
     expect(root.querySelector('.ency-table td')?.textContent).toBe('66 Ma');
-    expect(root.querySelectorAll('.ency-row').length).toBe(4);
+    // Astronomy has no course summary in its file, so it gets an entry made from its course.json.
+    expect(root.querySelectorAll('.ency-row').length).toBe(5);
+  });
+
+  it('gives a course with no file a page of its own terms, and the entries that send readers to it', () => {
+    const d = data();
+    d.courses.astronomy = { ...d.courses.astronomy, subtitle: 'How we found out', summary: 'People who could not leave the Earth.' };
+    const terms = [
+      { id: 'parallax/au', term: 'Astronomical unit', text: 'The Earth’s mean distance from the Sun.[^x] About 150 million km.', lesson: 'parallax', also: ['AU'] },
+      { id: 'parallax/px', term: 'Parallax', text: 'A written entry has this name, so the term is left out.', lesson: 'parallax' },
+    ];
+    const enc = useEncyclopedia({ data: d, course: 'astronomy', prose: (t) => prose(t, {}), terms: () => terms });
+    const idx = enc.index();
+    const au = idx.byName('AU');
+    expect(au).toMatchObject({ id: 'term-parallax-au', kind: 'term', home: 'astronomy', line: 'The Earth’s mean distance from the Sun.', text: ['About 150 million km.'], learn: [{ course: 'astronomy', lesson: 'parallax' }] });
+    expect(idx.byName('parallax')?.id).toBe('parallax');
+    expect(idx.byId('astronomy')).toMatchObject({ kind: 'course', line: 'How we found out', text: ['People who could not leave the Earth.'] });
+
+    const root = document.createElement('div');
+    encyclopediaView({ enc })(root, { params: {}, navigate: () => {}, replace: () => {} });
+    expect(root.querySelector('.ency-main h2')?.textContent).toBe('Astronomy');
+    expect([...root.querySelectorAll('.ency-gloss h3')].map((h) => h.textContent)).toEqual(['From other courses', 'Terms']);
+    expect([...root.querySelectorAll('.ency-gloss dt a')].map((a) => a.textContent)).toEqual(['Deep time', 'Astronomical unit']);
+    expect(root.textContent).not.toContain('No entries yet');
+
+    // The term's page is filed as a term and links to its lesson.
+    const page = document.createElement('div');
+    encyclopediaView({ enc })(page, { params: { id: 'term-parallax-au' }, navigate: () => {}, replace: () => {} });
+    expect(page.querySelector('.ency-kind')?.textContent).toBe('Term');
+    expect(page.querySelector('.ency-learn a')?.getAttribute('href')).toBe('#/lesson/parallax');
+  });
+
+  it('never points a footnote or glossary term at the entry made from it', () => {
+    const enc = useEncyclopedia({ data: data(), course: 'astronomy', prose: (t) => prose(t, {}), terms: [{ id: 'a/b', term: 'Light-year', text: 'How far light goes in a year.' }] });
+    expect(enc.index().byName('light-year')?.kind).toBe('term');
+    const root = document.createElement('div');
+    root.append(glossaryView({ entries: [{ id: 'ly', term: 'Light-year', text: 'How far light goes in a year.' }], prose: (t) => prose(t, {}) }));
+    expect(root.querySelector('a[href*="encyclopedia"]')).toBeNull();
   });
 });

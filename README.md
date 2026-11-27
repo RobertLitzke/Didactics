@@ -818,7 +818,17 @@ with `[[words]]` (an entry by title or other name) or `[[words|@id]]`, also
 inside `**bold**`. A tap opens a small card; its link opens the entry. A
 lesson in another course opens that course in its folder (`../<course>/`,
 at its course.json `lessonPath`, default `/lesson`). `encyclopediaProblems`
-and `entryLinkProblems` are for a content test. To write the course's file
+and `entryLinkProblems` are for a content test.
+
+A course needs no file of its own to turn the encyclopedia on. A course with
+none gets an entry made from its course.json (`subtitle` as the line,
+`summary` as the text), and every course's own terms join its encyclopedia
+as entries of kind `term`: its technical footnotes, its glossary's
+`entries`, and `encyclopedia.terms` (a glossary file kept on a page of its
+own). A term is left out when a written entry has its name, it files under
+Ideas, and footnotes and glossary terms never point at their own copy. The
+course's page then lists the entries from other courses whose lessons send
+readers to it, and its terms. To write the course's file
 back from a downloaded course file: `didactics-course import course.json
 --map encyclopedia/=../../encyclopedia/`.
 

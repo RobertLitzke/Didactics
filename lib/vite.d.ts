@@ -36,6 +36,8 @@ export declare function readEncyclopedia(dir: string, courses: string): {
     files: Record<string, unknown>;
     courses: Record<string, {
         title: string;
+        subtitle?: string;
+        summary?: string;
         icon?: string;
         lessonPath?: string;
         lessons: Record<string, string>;

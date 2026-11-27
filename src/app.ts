@@ -145,9 +145,11 @@ export interface CourseOptions<L extends Lesson, S extends Progress, C extends C
    * what the build serves as `virtual:didactics/encyclopedia`, `course` this
    * course's folder name. Its pages join the menu before Review, [[links]]
    * in the lessons open its cards, and this course's file goes into
-   * Settings' download of the course's words.
+   * Settings' download of the course's words. The course's terms (its
+   * technical footnotes, the glossary's `entries` and `terms` here) join it
+   * as entries, so a course with no file of its own still has a page.
    */
-  encyclopedia?: { data: EncyclopediaData; course: string; label?: string };
+  encyclopedia?: { data: EncyclopediaData; course: string; label?: string; terms?: GlossaryEntry[] };
   /** A Credits page at /credits, linked from Settings. */
   photos?: CreditsViewOptions<P>;
 
@@ -344,7 +346,9 @@ export function defineCourse<L extends Lesson, S extends Progress = Progress, C 
     pages.push({ path: '/glossary', label: o.glossary.label ?? 'Glossary', view: (root) => { root.append(el('div.page', {}, el('h1', {}, 'Glossary'), glossaryView({ entries, prose: o.prose, lesson }))); } });
   }
   if (o.encyclopedia) {
-    const enc = useEncyclopedia({ data: o.encyclopedia.data, course: o.encyclopedia.course, prose: (t) => o.prose(t), lessonHref: (id) => `#${lessonPath}/${id}` });
+    const extra = o.encyclopedia.terms ?? [];
+    const terms = () => mergeGlossary(o.glossary?.entries ?? [], extra, glossaryFromLessons(o.lessons));
+    const enc = useEncyclopedia({ data: o.encyclopedia.data, course: o.encyclopedia.course, prose: (t) => o.prose(t), lessonHref: (id) => `#${lessonPath}/${id}`, terms });
     const view = encyclopediaView({ enc, asset });
     pages.push({ path: '/encyclopedia', label: o.encyclopedia.label ?? 'Encyclopedia', view });
     pages.push({ path: '/encyclopedia/:id', view });

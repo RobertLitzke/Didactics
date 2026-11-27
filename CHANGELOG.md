@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.37.0 (2026-11-27)
+
+- The encyclopedia works for a course with no file of its own: the course
+  gets an entry from its course.json (`readEncyclopedia` now reads
+  `subtitle` and `summary`), and its terms (technical footnotes, glossary
+  `entries`, and the new `encyclopedia.terms` option of `defineCourse`) join
+  it as entries of the new kind `term`, so its page lists them instead of
+  "No entries yet". Every course on the site has an entry now, so the list
+  shows each course. New exports `courseEntry` and `termEntries`; `EntryKind`
+  gains `term` (breaking for a course with a record over every kind).
+
 ## 0.36.2 (2026-11-27)
 
 - A done lesson inside a branch with a `color` shows that colour on its dot,
