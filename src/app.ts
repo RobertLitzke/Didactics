@@ -26,6 +26,7 @@ import { recordAnswer } from './review';
 import { releaseAbout, releaseSlip, type CourseRelease } from './release';
 import { reviewView, type ReviewViewOptions } from './review-view';
 import { Router, type View } from './router';
+import { useReading } from './reading';
 import { progressLinkView, settingsView, type SettingsOptions } from './settings';
 import { appShell, versionFoot, type AppShell, type NavLink } from './shell';
 import { showSplash, type SplashOptions } from './splash';
@@ -315,6 +316,9 @@ export function defineCourse<L extends Lesson, S extends Progress = Progress, C 
     : o.textPieces && lessonPieces({ lessons: o.lessons, figures: o.figures, noun: o.lesson?.noun, fileName: (l) => `${o.id}-${l.id}.json`, ...o.textPieces });
 
   const lessonPath = o.lessonPath ?? '/lesson';
+  // The reader's text size and look, kept for the whole site (reading.ts).
+  useReading();
+  const siteSettings = o.catalog ? { href: `${asset(o.catalog.href)}#settings`, label: 'Settings for every course' } : undefined;
   const naming = { title: o.title, noun: o.lesson?.noun };
   if (o.splash) showSplash(o.splash);
 
@@ -386,6 +390,7 @@ export function defineCourse<L extends Lesson, S extends Progress = Progress, C 
         // From the one-file copy on disk, the link points at the live site.
         link: (code) => `${fromDisk && o.site ? o.site : location.href.split('#')[0]}#/progress/${code}`,
       },
+      reading: { site: siteSettings },
       ...o.settings,
       about: aboutWith(o.release, o.settings?.about ?? (o.photos ? el('p', {}, el('a', { href: '#/credits' }, 'Credits'), ': who made the photos, and under what licence.') : undefined)),
       store,
@@ -430,6 +435,7 @@ export function defineCourse<L extends Lesson, S extends Progress = Progress, C 
     nav,
     fullScreen: (path) => full.some((f) => path.startsWith(f)),
     menuFoot,
+    reading: { more: siteSettings },
   });
   const router = new Router(shell.outlet, { before: shell.before });
   for (const p of pages) router.add(p.path, p.view);

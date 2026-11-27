@@ -18,5 +18,5 @@
     "outDir": "lib",
     "rootDir": "src"
   },
-  "include": ["src/vite.ts", "src/offline.ts", "src/course.ts", "src/blocks.ts", "src/effort.ts", "src/code-text.ts", "src/code-scan.ts", "src/scaffold.ts", "src/pictures.ts", "src/picture-sources.ts", "src/picture-tools.ts"]
+  "include": ["src/vite.ts", "src/offline.ts", "src/reading-boot.ts", "src/course.ts", "src/blocks.ts", "src/effort.ts", "src/code-text.ts", "src/code-scan.ts", "src/scaffold.ts", "src/pictures.ts", "src/picture-sources.ts", "src/picture-tools.ts"]
 }

@@ -136,6 +136,7 @@ pin back before committing.
 | `scaffold` | Node only: `scaffold(options)`, the files of a new course, which `didactics-course new` writes; `courseId`, `squarePng` |
 | `shell` | `appShell({ mount, title, subtitle?, mark?, nav, fullScreen? })`: the top bar with the wordmark and the dropdown page menu, with `menuFoot` under its pages; also `topBar`, `pageMenu`, `versionFoot` (the release, the build and a Check for updates button) |
 | `ui` | `page()`, `toast()`, `segmented()`, `sheet()` (a card over the page), `freshSeed()` |
+| `reading` | The reader's text size and look (Course, Paper, Night) for every course on a site: `readingButton`, `readingControls`, `readingSection`, `useReading`, `readReading`, `saveReading`, `applyReading`; `READING_BOOT` and `readingBoot()` in didactics/vite set them before the first paint (see Reading, under Layout and theme) |
 | `settings` | `settingsView({ store, empty, appName, saveFile, units?, offline?, oneFile?, sections?, about? })`; `offline: { noun }` shows how many of the course's large files (the build's `offline.json`) are saved on the device, with a button to save the rest (and one to let them go), `oneFile.offline` offers the copy with photos inside |
 | `update` | `watchForUpdates({ title, text, icon?, beforeReload? })`, gets a new deploy into the installed app, with a "new version" banner; `checkForUpdates()` looks now and applies what it finds; `icon` defaults to `UPDATE_ICON` from `update-icon` (circling arrows on a navy tile) |
 | `splash` | `showSplash({ src, alt })`, a poster as the loading screen |
@@ -1140,6 +1141,44 @@ is a full example.
 
 Fonts are inlined into the one-file build, so name few, and Latin-only
 subsets keep the page small.
+
+### Reading: text size and look
+
+Every course and the site's catalog share two choices, kept once per site
+in `localStorage` under `didactics.reading`: the text size (90% to 150%)
+and the look. **Course** is the course's own palette. **Paper** turns the
+page light, in the course's own paper, and leaves lessons as they are.
+**Night** darkens the page and puts the lesson on dark paper, with the
+course's light page text as its ink. Both keep each accent's hue: kit.css
+mixes the course's colours with black or white in oklab, which changes
+lightness and chroma and leaves hue alone. No course needs a second palette.
+
+- `--reading-scale` on `<html>` multiplies the root font size, so anything
+  in rem grows; drawings sized in their SVG viewBox do not.
+- `data-look="paper" | "night"` on `<html>` (none for Course). The course's
+  values stay on `:root` as `--c-bg`, `--c-ink` and so on, and the looks
+  are set on `<body>`, so a part can put the course's own back. Figures
+  (`.fig`), heroes and the poster always do: they are drawn for those
+  colours, and a colour means the same thing everywhere. At night a figure's
+  card is the course's paper, dimmed a little. A part of a course drawn on
+  the page in fixed colours can do the same with the `--c-*` names.
+- `--on-sun`: the text on a `--sun` fill, `--ink` unless a look changes it.
+- The looks apply on screen only; printing uses the course's colours.
+
+`lessonApp` adds `readingBoot()` (didactics/vite), which puts a short
+script first in the page's head so the choice is on `<html>` before the
+first paint, with no flash of the course's colours at night. A page built
+otherwise adds the plugin itself, as the Courses catalog does.
+
+`defineCourse` puts the controls in three places: an "Aa" popover in the
+top bar (`appShell`'s `reading`), the same in a lesson's head and floating
+top right while the head is tucked away (`lessonView`'s `reading: false`
+turns both off), and a Reading section in Settings. With `catalog`, the
+popover and the section link to the site's settings page,
+`<catalog>#settings`. The pieces, for a page of its own:
+`readingButton({ more? })`, `readingControls()`, `readingSection()`,
+`useReading()` (apply what is kept and follow other tabs), and
+`styles/reading.css` for a page without kit.css.
 
 ### Review: spaced repetition, in Anki's shape
 

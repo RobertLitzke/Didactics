@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.40.0 (2026-11-27)
+
+- Reading controls for every course (`reading`): the text size, 90% to
+  150%, and the look, Course (the course's own colours), Paper (light
+  pages) or Night (dark pages and dark paper). Kept once per site, so a
+  choice holds in every course and the catalog, and follows into open tabs.
+  Paper and Night are derived in kit.css from each course's own tokens,
+  keeping every accent's hue; figures, heroes and the poster keep the
+  course's colours in every look. On screen only: print is unchanged.
+- An "Aa" popover in the top bar (`appShell` `reading`) and in a lesson's
+  head, and a Reading section at the top of Settings (`settingsView`
+  `reading`), linking to the site's settings page with `catalog`.
+- `readingBoot()` in didactics/vite, added by `lessonApp`, sets the choice
+  on `<html>` before the first paint. `styles/reading.css` styles the
+  controls for a page without kit.css.
+- kit.css: the root font size is multiplied by `--reading-scale` and the
+  body is 1rem; `--on-sun` colours text on a `--sun` fill (buttons, the
+  next lesson's dot, the release tag). A tinted word in a lesson is
+  `--tint` as well as its colour.
+
 ## 0.39.0 (2026-11-27)
 
 - A field guide in every course (`field-guide`): a page at /field-guide,

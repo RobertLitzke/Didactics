@@ -82,6 +82,13 @@ export declare function courseFilesRoute(): {
  * so the one-file copy keeps its tab icon when opened from file://.
  */
 export declare function inlineFavicon(root: string): Plugin;
+/**
+ * Puts reading.ts's boot script first in the page's <head>, so the reader's
+ * text size and look (Course, Paper, Night) are on <html> before the first
+ * paint. lessonApp adds it; a page built otherwise, such as a site's catalog,
+ * adds it itself.
+ */
+export declare function readingBoot(): Plugin;
 export interface LessonAppOptions {
     /** The folder vite.config.ts is in. */
     root: string;

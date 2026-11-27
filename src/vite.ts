@@ -14,6 +14,7 @@ import type { Plugin, UserConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { viteSingleFile } from 'vite-plugin-singlefile';
 import { COURSE_FILES_CACHE, OFFLINE_LIST } from './offline.ts';
+import { READING_BOOT } from './reading-boot.ts';
 
 export { COURSE_FILES_CACHE, OFFLINE_LIST };
 
@@ -227,6 +228,19 @@ export function inlineFavicon(root: string): Plugin {
   };
 }
 
+/**
+ * Puts reading.ts's boot script first in the page's <head>, so the reader's
+ * text size and look (Course, Paper, Night) are on <html> before the first
+ * paint. lessonApp adds it; a page built otherwise, such as a site's catalog,
+ * adds it itself.
+ */
+export function readingBoot(): Plugin {
+  return {
+    name: 'didactics-reading-boot',
+    transformIndexHtml: () => [{ tag: 'script', children: READING_BOOT, injectTo: 'head-prepend' }],
+  };
+}
+
 export interface LessonAppOptions {
   /** The folder vite.config.ts is in. */
   root: string;
@@ -305,6 +319,7 @@ export function lessonApp(o: LessonAppOptions): UserConfig {
       o.codeText === false ? null : codeTextModule(o.root, o.codeText ?? ['src']),
       o.encyclopedia ? encyclopediaModule(o.root, o.encyclopedia.dir, o.encyclopedia.courses) : null,
       inlineFavicon(o.root),
+      readingBoot(),
       oneFileCopy(o.root, o.oneFile),
       o.offlineFile ? offlineCopy(o.root, o.offlineFile, o.precache ?? []) : null,
       o.precache?.length ? offlineList(o.root, o.precache) : null,

@@ -9,6 +9,7 @@ import type { Progress, Units } from './progress';
 import { applyDone, codeProblem, progressCode, readProgressCode, type CodeLesson } from './progress-code';
 import type { View } from './router';
 import type { Store } from './store';
+import { readingSection } from './reading';
 import { segmented, toast } from './ui';
 
 export interface SettingsOptions<S extends Progress> {
@@ -43,6 +44,11 @@ export interface SettingsOptions<S extends Progress> {
    */
   code?: { lessons: readonly CodeLesson[]; link?: (code: string) => string };
   home?: string;
+  /**
+   * The Reading section (reading.ts): text size and look, for every course on
+   * the site. `site` links to the site's own settings page. False for none.
+   */
+  reading?: false | { site?: { href: string; label: string } };
 }
 
 export function settingsView<S extends Progress>(o: SettingsOptions<S>): View {
@@ -88,6 +94,7 @@ export function settingsView<S extends Progress>(o: SettingsOptions<S>): View {
               ),
             )
           : null,
+        o.reading === false ? null : readingSection({ site: o.reading?.site }),
         el('h2', {}, 'Progress'),
         el('p.muted', {}, o.code
           ? 'Progress lives in this browser. To use the course on another device as well, take this device’s progress code there, or save everything to a file.'

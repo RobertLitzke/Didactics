@@ -31,6 +31,7 @@ import { finishLesson, markDone, markNotDone, type Progress } from './progress';
 import { blockKey, emptyResume, lessonSignature, resumeFor, type LessonResume } from './resume';
 import type { View } from './router';
 import type { Store } from './store';
+import { readingButton } from './reading';
 import { onward, type TreeBranch } from './tree';
 
 export { BLOCK_TYPES, DIAGRAM_TYPES, isDiagram, lessonShapeProblems, type Block, type BlockType, type DiagramBlock, type DiagramType } from './blocks.ts';
@@ -100,7 +101,7 @@ export function prose(text: string, palette: Readonly<Record<string, string>>, n
     if (m.index! > at) p.append(text.slice(at, m.index));
     if (m[1]) p.append(el('b', {}, linked(m[1])));
     else if (m[2]) p.append(el('i', {}, linked(m[2])));
-    else if (m[3]) p.append(el('b.tint', { style: `color: ${palette[m[4]] ?? palette.ink}` }, m[3]));
+    else if (m[3]) p.append(el('b.tint', { style: `--tint: ${palette[m[4]] ?? palette.ink}; color: var(--tint)` }, m[3]));
     else if (m[5]) p.append(entryLink(m[5], m[6]));
     else {
       const mark = notes && footnoteMarker(m[7], notes);
@@ -115,6 +116,8 @@ export function prose(text: string, palette: Readonly<Record<string, string>>, n
 
 export interface LessonViewOptions<L extends Lesson, S extends Progress> {
   lessons: readonly L[];
+  /** The "Aa" button for text size and look (reading.ts) in the lesson's head; false for none. */
+  reading?: false;
   figures: Readonly<Record<string, FigureFactory>>;
   store: Store<S>;
   /** Turns a paragraph's markup into a node; usually prose with the app's palette, passing `notes` on. */
@@ -293,9 +296,12 @@ export function lessonView<L extends Lesson, S extends Progress>(o: LessonViewOp
     const head = el('header.lesson-head.tucked', {},
       el('a.back', { href: `#${home}`, 'aria-label': 'Back home' }, '‹'),
       el('div', {}, el('p.eyebrow', {}, `${noun} ${lesson.code ?? lesson.n}`), el('h1', {}, lesson.title)),
+      o.reading === false ? null : readingButton(),
       progress,
     );
     const backFloat = el('a.back-float', { href: `#${home}`, 'aria-label': 'Back home' }, '‹');
+    // The text size and look stay in reach while the head is tucked away.
+    const readingFloat = o.reading === false ? null : el('div.reading-float', {}, readingButton());
     const posterTitle = el('h1.poster-type', {}, lesson.title);
     const tuck = () => {
       const tucked = posterTitle.getBoundingClientRect().bottom > head.offsetHeight;
@@ -303,6 +309,8 @@ export function lessonView<L extends Lesson, S extends Progress>(o: LessonViewOp
       head.classList.toggle('tucked', tucked);
       head.toggleAttribute('inert', tucked);
       backFloat.toggleAttribute('hidden', !tucked);
+      readingFloat?.toggleAttribute('hidden', !tucked);
+      if (readingFloat && !tucked) (readingFloat.firstElementChild as HTMLDetailsElement).open = false;
     };
     head.toggleAttribute('inert', true);
 
@@ -356,6 +364,7 @@ export function lessonView<L extends Lesson, S extends Progress>(o: LessonViewOp
       el(o.hero ? 'div.lesson' : 'div.lesson.no-hero', {},
         head,
         backFloat,
+        readingFloat,
         o.hero ? el('div.article-hero', {}, o.hero(lesson)) : null,
         paper,
         outline,

@@ -32,7 +32,7 @@ describe('settingsView', () => {
   it('shows the name and the progress buttons, and a course\'s own sections between them and About', () => {
     render({ sections: el('h2', {}, 'Course text'), about: el('p', {}, 'Version 1') });
     expect(document.querySelector<HTMLInputElement>('input[type=text]')!.value).toBe('Rob');
-    expect(text('h2')).toEqual(['Progress', 'Course text', 'About']);
+    expect(text('h2')).toEqual(['Reading', 'Progress', 'Course text', 'About']);
     expect(text('.row .btn')).toEqual(['Save to file', 'Load from file']);
   });
 
@@ -61,7 +61,7 @@ describe('settingsView', () => {
     });
     render({ offline: { noun: 'photos' } });
     await settle();
-    expect(text('h2')).toEqual(['Progress', 'Offline']);
+    expect(text('h2')).toEqual(['Reading', 'Progress', 'Offline']);
     const line = document.querySelector('.settings progress + p')!;
     expect(line.textContent).toBe('The photos are fetched as you read. Save them all to read with no connection.');
     const save = button('Save the photos for offline');

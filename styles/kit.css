@@ -6,6 +6,9 @@
    names. README.md lists every
    property. */
 
+/* The text size and look controls (reading.ts). */
+@import './reading.css';
+
 :root {
   --bg: #1b172f;
   --bg-2: #2e2c53;
@@ -51,12 +54,13 @@
 }
 
 * { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; }
+/* The reader's text size (reading.ts) scales everything set in rem. */
+html { -webkit-text-size-adjust: 100%; font-size: calc(100% * var(--reading-scale, 1)); }
 html, body { margin: 0; overflow-x: clip; }
 body {
   background: var(--bg);
   color: var(--text);
-  font: 16px/1.5 var(--font);
+  font: 1rem/1.5 var(--font);
   min-height: 100dvh;
 }
 a { color: var(--sun); }
@@ -202,7 +206,7 @@ main { display: block; }
   border: 0;
   border-radius: 10px;
   background: var(--sun);
-  color: var(--ink);
+  color: var(--on-sun, var(--ink));
   font: 900 1rem/1 var(--head);
   font-variation-settings: var(--head-settings);
   box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.35);
@@ -507,7 +511,7 @@ main { display: block; }
 .offline-bar::-moz-progress-bar { background: var(--sun); border-radius: 999px; }
 .seg { display: inline-flex; background: var(--bg-2); border-radius: 999px; padding: 3px; width: fit-content; }
 .seg button { appearance: none; border: 0; background: transparent; color: var(--muted); padding: 8px 16px; border-radius: 999px; font: 600 0.85rem var(--display); letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer; }
-.seg button.on { background: var(--sun); color: var(--ink); }
+.seg button.on { background: var(--sun); color: var(--on-sun, var(--ink)); }
 
 /* ---- Toasts and the dev overflow strip -------------------------------- */
 .toast {
@@ -844,7 +848,7 @@ body.sheet-up { overflow: hidden; }
   background: var(--bg); color: var(--text); box-shadow: inset 0 0 0 2px var(--text);
 }
 .is-done > .tree-dot { background: var(--teal); color: #fff; box-shadow: none; }
-.is-next > .tree-dot { background: var(--sun); color: var(--ink); box-shadow: 0 0 0 4px rgba(246, 185, 142, 0.25); }
+.is-next > .tree-dot { background: var(--sun); color: var(--on-sun, var(--ink)); box-shadow: 0 0 0 4px rgba(246, 185, 142, 0.25); }
 .is-soft > .tree-dot { color: var(--muted); box-shadow: none; border: 2px dashed var(--muted); }
 .is-locked > .tree-dot, .is-coming > .tree-dot { color: var(--muted); box-shadow: inset 0 0 0 2px var(--tree-line); }
 .is-coming > .tree-dot { box-shadow: none; border: 2px dotted var(--tree-line); }
@@ -1160,7 +1164,7 @@ body.sheet-up { overflow: hidden; }
 .release-tag {
   display: inline-block; flex: none; padding: 3px 9px 2px; border-radius: 999px;
   font: 700 0.72rem/1.2 var(--display); letter-spacing: 0.12em; text-transform: uppercase;
-  background: var(--release-tag, var(--sun)); color: var(--release-tag-ink, var(--ink));
+  background: var(--release-tag, var(--sun)); color: var(--release-tag-ink, var(--on-sun, var(--ink)));
 }
 .release-tag.release-released { background: var(--good); color: #fff; }
 .release-about p { margin: 0 0 8px; }
@@ -1246,4 +1250,115 @@ body.sheet-up { overflow: hidden; }
   .fg-fig .credit { font-size: 7pt; }
   .fg-print-foot { display: block; margin-top: 16px; font-size: 9pt; color: #444; }
   .field-guide a { color: #000; text-decoration: none; }
+}
+
+/* The bars' lettering stays its own size: larger text is for reading, and
+   a bigger wordmark would only push the menu off a phone. (Only when the
+   reader has changed the size, and weakly, so a course's own sizes win.) */
+:where(html[style*="--reading-scale"]) .wordmark { font-size: calc(1.25rem / var(--reading-scale)); }
+:where(html[style*="--reading-scale"]) .wordmark span { font-size: calc(0.62rem / var(--reading-scale)); }
+:where(html[style*="--reading-scale"]) .navmenu summary,
+:where(html[style*="--reading-scale"]) .navtabs a { font-size: calc(0.8rem / var(--reading-scale)); }
+:where(html[style*="--reading-scale"]) .lesson-head h1 { font-size: calc(1rem / var(--reading-scale)); }
+:where(html[style*="--reading-scale"]) .lesson-head .eyebrow { font-size: calc(0.68rem / var(--reading-scale)); }
+:where(html[style*="--reading-scale"]) .reading-aa { font-size: calc(1rem / var(--reading-scale)); }
+
+/* ---- The looks ---------------------------------------------------------
+   Course is the course's own palette, untouched. Paper and Night shift the
+   surfaces and ink and keep the accents' hues: mixing a colour with black or
+   white in oklab scales its lightness and chroma together, so its hue holds.
+   The course's own values are kept as --c-* on the root, and the looks are
+   set on <body>, so inside it a figure can put the course's own values back. */
+:root {
+  --c-bg: var(--bg); --c-bg-2: var(--bg-2); --c-text: var(--text); --c-muted: var(--muted); --c-title: var(--title);
+  --c-panel: var(--panel); --c-panel-2: var(--panel-2); --c-paper: var(--paper); --c-ink: var(--ink); --c-ink-soft: var(--ink-soft);
+  --c-sun: var(--sun); --c-sun-deep: var(--sun-deep); --c-rose: var(--rose); --c-teal: var(--teal);
+}
+
+/* On screen only: a printed page keeps the course's own colours (or the
+   black on white a page sets for print). */
+@media screen {
+/* Paper: the page goes light, in the course's own paper; lessons are on paper already and stay as they are. */
+[data-look="paper"] { color-scheme: light; }
+[data-look="paper"] body {
+  --bg: color-mix(in oklab, var(--c-panel) 45%, var(--c-paper));
+  --bg-2: var(--c-panel);
+  --text: var(--c-ink);
+  --muted: var(--c-ink-soft);
+  --title: color-mix(in oklab, var(--c-title) 42%, #000);
+  --sun: color-mix(in oklab, var(--c-sun) 62%, #000);
+  --on-sun: var(--c-ink);
+  --tree-line: color-mix(in srgb, var(--c-ink-soft) 40%, transparent);
+}
+/* On the lesson's paper and in the dark summary card, the course's own accents. */
+[data-look="paper"] .paper, [data-look="paper"] .summary, [data-look="paper"] .fn-pop {
+  --sun: var(--c-sun); --on-sun: var(--c-ink); --text: var(--c-text); --muted: var(--c-muted);
+}
+[data-look="paper"] .tree { --tree-line: color-mix(in srgb, var(--c-ink-soft) 40%, transparent); }
+[data-look="paper"] .tree-tinted { --go-done: color-mix(in oklab, var(--branch) 72%, #000); }
+[data-look="paper"] .tree-tinted .is-done > .tree-dot { color: var(--c-paper); background: var(--go-done); }
+:where([data-look="paper"]) .is-done > .tree-dot { background: var(--c-teal); }
+/* --sun darkens for words on the light page; a button keeps the course's own fill. */
+/* Kept as weak as the rules they adjust (:where), so a course's own button styles still win. */
+/* (Not on the lesson's paper or in a figure, where --sun is the course's own, or a figure's.) */
+:where([data-look="paper"]) .btn:not(:where(.paper, .fig, .summary) *) { background: var(--c-sun); }
+:where([data-look="paper"]) .btn-ghost:not(:where(.paper, .fig, .summary) *) { background: transparent; }
+:where([data-look="paper"]) .btn-danger { background: var(--bad); }
+:where([data-look="paper"]) .seg button.on { background: var(--c-sun); }
+:where([data-look="paper"]) .is-next > .tree-dot { background: var(--c-sun); }
+:where([data-look="paper"]) .btn:not(:where(.paper, .fig, .summary) *):hover { background: color-mix(in oklab, var(--c-sun) 88%, #000); }
+:where([data-look="paper"]) .btn-ghost:not(:where(.paper, .fig, .summary) *):hover { background: rgba(42, 23, 48, 0.08); }
+[data-look="paper"] .release-tag:not(.release-released) { background: var(--release-tag, var(--c-sun)); }
+/* A branch's own colour, darkened for words on the light page. */
+[data-look="paper"] :is(.tree-pill-title, .tree-leaf-title) { color: color-mix(in oklab, var(--branch) 68%, #000); }
+[data-look="paper"] .navmenu nav, [data-look="paper"] .reading-pop { box-shadow: 0 10px 30px rgba(40, 30, 20, 0.22); }
+[data-look="paper"] .update-actions .update-later { box-shadow: inset 0 0 0 1.5px var(--muted); }
+[data-look="paper"] .gl-letter { border-bottom-color: var(--c-panel-2); }
+
+/* Night: a darker page in the course's own hue, the lesson on dark paper in
+   it, the ink the course's light page text, dimmed a little. Accents chosen
+   for light paper are lifted toward white. */
+[data-look="night"] { color-scheme: dark; }
+[data-look="night"] body {
+  --bg: color-mix(in oklab, var(--c-bg) 58%, #000);
+  --bg-2: color-mix(in oklab, var(--c-bg-2) 78%, #000);
+  --text: color-mix(in oklab, var(--c-text) 88%, #000);
+  --muted: color-mix(in oklab, var(--c-muted) 88%, #000);
+  --paper: color-mix(in oklab, var(--c-bg) 86%, #000);
+  --panel: color-mix(in oklab, var(--c-bg-2) 70%, #000);
+  --panel-2: color-mix(in oklab, var(--c-bg-2) 92%, #000);
+  --ink: color-mix(in oklab, var(--c-text) 86%, #000);
+  --ink-soft: color-mix(in oklab, var(--c-muted) 92%, #000);
+  --rose: color-mix(in oklab, var(--c-rose) 62%, #fff);
+  --teal: color-mix(in oklab, var(--c-teal) 62%, #fff);
+  --on-sun: var(--c-ink);
+  --tree-line: color-mix(in srgb, var(--c-muted) 32%, transparent);
+}
+[data-look="night"] .tree { --tree-line: color-mix(in srgb, var(--c-muted) 32%, transparent); }
+:where([data-look="night"]) .is-done > .tree-dot { background: color-mix(in oklab, var(--c-teal) 70%, #fff); color: var(--c-ink); }
+/* The summary card stays the course's dark ink, a step up from the paper. */
+[data-look="night"] .summary { --ink: var(--c-ink); --panel: var(--c-panel); --sun: var(--c-sun); box-shadow: 0 0 0 1px color-mix(in srgb, var(--c-muted) 25%, transparent); }
+[data-look="night"] .article-intro h1 { -webkit-text-stroke: 0; text-shadow: 0.06em 0.07em 0 #000; }
+[data-look="night"] .btn-ghost:hover { background: rgba(255, 255, 255, 0.08); }
+[data-look="night"] .fn-close:hover { background: rgba(255, 255, 255, 0.08); }
+[data-look="night"] .fig-verdict { color: var(--ink); }
+/* A word in a figure's colour, lifted toward white on the dark paper (the figure keeps the colour itself). */
+[data-look="night"] .paper b.tint:not(.fig *, .summary *) { color: color-mix(in oklab, var(--tint) 58%, #fff) !important; }
+/* Photos a little dimmer at night. */
+[data-look="night"] .photo img { filter: brightness(0.88); }
+
+/* Figures keep the course's own colours in every look: they are drawn for
+   them, often with colours of their own, and a colour means the same thing
+   everywhere. So do the pictures at the head of a course and a lesson. At night the figure's card is the course's paper, dimmed. */
+[data-look] .fig, [data-look] .fig-card, [data-look] .ref-section .fig,
+[data-look] :is(.course-hero, .hero, .article-hero, .poster-type, .splash) {
+  --bg: var(--c-bg); --bg-2: var(--c-bg-2); --text: var(--c-text); --muted: var(--c-muted); --title: var(--c-title);
+  --panel: var(--c-panel); --panel-2: var(--c-panel-2); --paper: var(--c-paper); --ink: var(--c-ink); --ink-soft: var(--c-ink-soft);
+  --sun: var(--c-sun); --sun-deep: var(--c-sun-deep); --rose: var(--c-rose); --teal: var(--c-teal); --on-sun: var(--c-ink);
+}
+[data-look] .fig { color: var(--ink); }
+/* Not a filter on the card itself: that would clip a popover opened inside it. */
+[data-look="night"] .fig { background: color-mix(in oklab, var(--c-paper) 88%, #000); color-scheme: light; }
+[data-look="night"] .fig :is(svg, canvas, img, .scene) { filter: brightness(0.88); }
+[data-look="night"] .fig :is(svg, canvas, img, .scene) :is(svg, canvas, img) { filter: none; }
 }

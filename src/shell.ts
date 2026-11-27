@@ -12,6 +12,7 @@
 //   new Router(shell.outlet, { before: shell.before }).add(…).start('/home');
 
 import { el, type Child } from './dom';
+import { readingButton } from './reading';
 
 export interface NavLink {
   /** The route, such as "/quiz"; it is "here" for any path that starts with it. */
@@ -134,6 +135,12 @@ export interface AppShellOptions extends TopBarOptions {
   fullScreen?: (path: string) => boolean;
   /** Under the pages in the dropdown, such as versionFoot(). */
   menuFoot?: Child;
+  /**
+   * The "Aa" button for text size and look (reading.ts), before the menu;
+   * `more` links to more settings under it, such as the site's settings page.
+   * On by default; false for none.
+   */
+  reading?: false | { more?: { href: string; label: string } };
 }
 
 export interface AppShell {
@@ -147,7 +154,8 @@ export interface AppShell {
 
 export function appShell(o: AppShellOptions): AppShell {
   const menu = pageMenu(o.nav, 'Menu', o.menuFoot);
-  const header = topBar({ title: o.title, subtitle: o.subtitle, mark: o.mark, home: o.home, right: el('div.topbar-right', {}, menu.tabs, menu.node) });
+  const reading = o.reading === false ? null : readingButton(o.reading);
+  const header = topBar({ title: o.title, subtitle: o.subtitle, mark: o.mark, home: o.home, right: el('div.topbar-right', {}, reading, menu.tabs, menu.node) });
   const outlet = el('main');
   o.mount.replaceChildren(header, outlet);
   return {
@@ -157,6 +165,7 @@ export function appShell(o: AppShellOptions): AppShell {
     before: (path) => {
       document.body.classList.toggle('in-lesson', o.fullScreen?.(path) ?? false);
       menu.mark(path);
+      if (reading) reading.open = false;
     },
   };
 }
