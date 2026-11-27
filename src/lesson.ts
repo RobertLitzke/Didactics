@@ -3,7 +3,7 @@
 // after another, each paragraphs and live figures. The next part opens once
 // every task in this one is done, so the lesson is read in order the first
 // time. The last part is the check; after it come the lesson's summary, its
-// five to ten main points, and the lesson is done.
+// three or four main takeaways, and the lesson is done.
 //
 // A lesson's words live in a JSON file (the Lesson shape below, less what the
 // app adds), so they can be edited outside the code. Its blocks are typed
@@ -60,8 +60,8 @@ export interface Lesson<F extends string = string> {
   /** Not written yet: listed (tree.ts shows it greyed), but opening it goes back home. */
   coming?: boolean;
   /**
-   * The lesson's main points, five to ten, each a sentence or two that holds
-   * on its own. Shown after the check, and at the top when the lesson is
+   * The lesson's main takeaways, three or four (two to five), each a bold
+   * claim and one sentence that holds on its own. Shown after the check, and at the top when the lesson is
    * opened again. Takes the same markup as text, less footnotes.
    */
   summary: string[];

@@ -77,8 +77,8 @@ shipped.
   (Claude Doc, id 4521ebe4-f5e7-4269-abbd-73fa40b15b60), read fresh with the
   Claude Docs tools each time. It is the only copy; don't copy it into a repo.
   New rules Rob gives about lessons go into that doc.
-- **No template for a lesson.** Only the end quiz and the 5 to 10 point
-  summary are fixed; everything else fits the material. Library code must not
+- **No template for a lesson.** Only the end quiz and the summary of 3 or 4
+  takeaways are fixed; everything else fits the material. Library code must not
   force a section list.
 - **Figures earn their place.** An interactive figure shows cause and effect
   (or behaviour over time), else it is a still. One fixed-height text box per

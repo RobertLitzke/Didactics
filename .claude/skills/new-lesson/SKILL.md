@@ -39,7 +39,10 @@ before assuming paths there.
   { "items": [{ "ask", "choices", "answer", "why" }] } }`. Every answer
   becomes a review card: questions must stand alone, wrong choices as long
   and plausible as the right one.
-- `summary`: 5 to 10 points, each `"**Bold lead.** One sentence."`.
+- `summary`: 3 or 4 takeaways (2 to 5), each `"**Bold lead.** One sentence."`:
+  the lead a claim with a verb in 3 to 8 words, the sentence about 25 words
+  at most, each standing alone in the course's Field Guide. The full rule is
+  under "The shape of a lesson" in the lesson guide.
 - No template: about six parts on average, boxes only where they fit.
 - Remove the lesson's `coming(...)` line from `lessons.ts` (a written JSON
   file with the same id replaces it).

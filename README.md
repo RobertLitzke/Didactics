@@ -650,7 +650,7 @@ whose `type` does not match its code.
 Text markup: `**bold**`, `*italic*`, `[[words|key]]`, which colours the
 words with `COL[key]`, and `[^id]`, a footnote. A part opens once every task
 in the part before it is done. The last part is the check. After it comes
-the `summary`, five to ten points that each hold on their own (the same
+the `summary`, three or four takeaways (two to five) that each hold on their own (the same
 markup as text, less footnotes), in a dark box that stands apart from the
 paper, with the check's score; it also heads the lesson whenever it is opened
 again. A lesson from before 0.14.0, with `learned` and `next`, is read with

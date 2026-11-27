@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.40.1 (2026-11-27)
+
+- Docs only: a lesson's summary is now three or four takeaways (two to
+  five), not five to ten (Rob, 27 Nov). README, the lesson type's comment,
+  the export brief in `course` and the new-lesson skill say so.
+
 ## 0.38.1 (2026-11-27)
 
 - The effort badge on a lesson card sits under Mark done, in the card's
