@@ -1,6 +1,6 @@
 {
   "name": "didactics",
-  "version": "0.33.0",
+  "version": "0.34.0",
   "description": "Small composable libraries for interactive lesson apps: a JSON lesson format and player, live figures, checks, footnotes, a glossary, spaced-repetition review with an Anki export, a lesson tree, and an offline PWA shell and build.",
   "type": "module",
   "license": "UNLICENSED",
@@ -75,6 +75,7 @@
     "./ui": "./src/ui.ts",
     "./units": "./src/units.ts",
     "./update": "./src/update.ts",
+    "./update-icon": "./src/update-icon.ts",
     "./vite": {
       "types": "./lib/vite.d.ts",
       "default": "./lib/vite.js"

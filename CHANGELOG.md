@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.34.0 (2026-11-27)
+
+- The update banner's icon is now Rob's circling arrows on a navy tile, a
+  small WebP inlined as a data URL (`UPDATE_ICON` in `update-icon`), in
+  place of the drawn up arrow. A course can still pass its own `icon`.
+
 ## 0.33.0 (2026-11-26)
 
 - The page menu ends with the version: the course's release and its build

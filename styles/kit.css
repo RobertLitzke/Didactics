@@ -644,7 +644,8 @@ body.radio-up main { padding-bottom: 50vh; }
 }
 .update-banner.out { opacity: 0; transform: translateY(12px); }
 .update-icon { width: 44px; height: 44px; border-radius: 12px; display: block; background: linear-gradient(160deg, var(--rose), #6b3a8a); }
-.update-icon svg { width: 100%; height: 100%; display: block; }
+.update-icon svg, .update-icon img { width: 100%; height: 100%; display: block; }
+.update-icon:has(img) { background: none; overflow: hidden; }
 .update-text { display: grid; gap: 2px; min-width: 0; }
 .update-text strong {
   font: 600 1rem/1.2 var(--display);

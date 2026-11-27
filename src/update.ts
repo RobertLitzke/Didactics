@@ -21,6 +21,7 @@
 
 import { registerSW } from 'virtual:pwa-register';
 import { el } from './dom';
+import { UPDATE_ICON } from './update-icon';
 
 /** Don't look again sooner than this after the last look. */
 const MIN_GAP_MS = 60 * 1000;
@@ -36,7 +37,7 @@ export interface UpdateBannerText {
   title: string;
   /** One line under it, such as "A fresh version of Clouds is ready." */
   text: string;
-  /** An SVG drawn in the banner's icon tile, as markup, so it shows offline. */
+  /** Markup for the banner's icon tile (an SVG, or an img with a data URL), so it shows offline. Default UPDATE_ICON. */
   icon?: string;
   /** Called just before the page reloads onto the new version. */
   beforeReload?: () => void;
@@ -146,17 +147,12 @@ export function watchForUpdates(banner: UpdateBannerText): void {
   });
 }
 
-/** An up arrow in a ring, for when the app gives no icon of its own. */
-const ARROW =
-  '<svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="12" fill="#fff" stroke="currentColor" stroke-width="2"/>' +
-  '<path d="M22 28v-12m-5 5 5-5 5 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-
 /**
  * A banner rather than confirm(): a native dialog would land in the middle of a
  * run. It does not use the .toast class, so a passing toast cannot knock it away,
  * and it stays until the player reloads or dismisses it.
  */
-function showBanner({ title, text, icon = ARROW }: UpdateBannerText, reload: () => void): void {
+function showBanner({ title, text, icon = UPDATE_ICON }: UpdateBannerText, reload: () => void): void {
   if (document.querySelector('.update-banner')) return;
   const close = () => {
     node.classList.add('out');
