@@ -226,6 +226,18 @@ describe('live charts', () => {
     expect(await settled(h.done)).toBe(true);
   });
 
+  it('groups: a long sentence wraps on the card and in its column, inside the figure', () => {
+    const long = 'Capital punishment is wrong because it is wrong for the state to put people to death, so the state should never do it';
+    const h = build('groups', 'sorted', { groups: [{ name: 'Straw man' }, { name: 'Ad hominem' }, { name: 'False dilemma' }, { name: 'Begging the question' }], items: [{ name: long, group: 3 }] });
+    const card = [...h.node.querySelectorAll('svg text')].map((t) => t.textContent ?? '');
+    expect(card.filter((w) => w && long.includes(w.replace(/^1 of 1: /, ''))).length).toBeGreaterThan(2);
+    expect(Math.max(...card.map((w) => w.length))).toBeLessThan(60);
+    click([...h.node.querySelectorAll('.fig-row .chip')][3]);
+    const filed = [...h.node.querySelectorAll('svg text')].map((t) => t.textContent ?? '').filter((w) => long.includes(w.replace(/^✓ /, '')));
+    expect(filed.length).toBeGreaterThan(3);
+    expect(filed.join(' ').replace(/^✓ /, '')).toBe(long);
+  });
+
   it('id-key: keys out each specimen, and says when a walk ends at the wrong name', async () => {
     const h = build('id-key', 'keyed');
     const choose = (text: string) => click([...h.node.querySelectorAll('.answer-list .btn')].find((b) => b.textContent === text)!);

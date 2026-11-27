@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.36.1 (2026-11-27)
+
+- The `groups` sorter wraps a long thing's name on its card and in its
+  column, so a course can sort whole sentences without the text running off
+  the figure on a phone.
+
 ## 0.36.0 (2026-11-27)
 
 - The radio is gone: the `radio` and `slip` modules, `lessonView`'s and

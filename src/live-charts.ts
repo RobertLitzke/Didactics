@@ -770,10 +770,14 @@ function groups(env: Env): FigureFactory {
     const answers = o.items.map(groupOf);
     const pics = o.items.map((it) => (hasPicture(it as unknown as Record<string, unknown>) ? pictureOf(it, env) : null));
     const clues = o.items.map((it) => (it.clue ? wrap(it.clue, W - 140, 'note') : []));
-    const picH = pics.some(Boolean) ? 170 : 44 + Math.max(0, ...clues.map((c) => c.length)) * lineHeight('note');
+    // The card's title wraps too: some courses sort whole sentences.
+    const titles = o.items.map((it, i) => wrap(`${i + 1} of ${o.items.length}: ${it.name}`, W - 140, 'note', true));
+    const picH = pics.some(Boolean) ? 170 : 26 + Math.max(0, ...o.items.map((_, i) => titles[i].length + clues[i].length)) * lineHeight('note') + (clues.some((c) => c.length) ? 6 : 0);
     const colW = (W - 16) / ng;
     const rowH = 15;
-    const most = Math.max(...o.groups.map((_, g) => answers.filter((a) => a === g).length));
+    // A filed thing takes as many rows as its name needs at the column's width.
+    const filed = o.items.map((it) => wrap(`✓ ${it.name}`, colW - 14, 'small', true));
+    const most = Math.max(...o.groups.map((_, g) => o.items.reduce((n, _it, i) => n + (answers[i] === g ? filed[i].length : 0), 0)));
     const headLines = Math.max(...o.groups.map((g) => wrap(g.name, colW - 10, 'note', true).length));
     const headY = picH + 16;
     const listY = headY + headLines * lineHeight('note') + 10;
@@ -797,11 +801,13 @@ function groups(env: Env): FigureFactory {
         const p = pics[i];
         if (p) parts.push(svg('rect', { x: 0, y: 0, width: W, height: picH, fill: k.grid }), image(p, 0, 0, W, picH, t, 'meet'));
         else {
-          const first = (picH - clues[i].length * lineHeight('note')) / 2 + (clues[i].length ? -2 : 5);
+          const title = wrap(`${at + 1} of ${order.length}: ${o.items[i].name}`, W - 140, 'note', true);
+          const lines = title.length + clues[i].length;
+          const first = (picH - lines * lineHeight('note')) / 2 + lineHeight('note') - 4 - (clues[i].length ? 3 : 0);
           parts.push(
             svg('rect', { x: 60, y: 6, width: W - 120, height: picH - 12, rx: 8, fill: k.paper, stroke: k.soft, 'stroke-width': 1.2 }),
-            label(W / 2, first, `${at + 1} of ${order.length}: ${o.items[i].name}`, { bold: true, anchor: 'middle' }),
-            ...block(W / 2, first + lineHeight('note') + 6, clues[i], 'note', { anchor: 'middle' }),
+            ...block(W / 2, first, title, 'note', { bold: true, anchor: 'middle' }),
+            ...block(W / 2, first + title.length * lineHeight('note') + 6, clues[i], 'note', { anchor: 'middle' }),
           );
         }
         if (p) parts.push(...haloLabel(8, 18, o.items[i].name, k));
@@ -822,9 +828,9 @@ function groups(env: Env): FigureFactory {
           const i = order[j];
           if (answers[i] !== gi) return;
           const right = pick === gi;
-          const words = wrap(`${right ? '✓' : '✗'} ${o.items[i].name}`, colW - 10, 'small', true)[0];
-          colParts.push(label(x + 8, listY + r * rowH, words, { size: 'small', bold: true, fill: right ? k.color('good', 0) : k.color('bad', 0) }));
-          r++;
+          const words = wrap(`${right ? '✓' : '✗'} ${o.items[i].name}`, colW - 14, 'small', true);
+          words.forEach((w, n) => colParts.push(label(x + 8, listY + (r + n) * rowH, w, { size: 'small', bold: true, fill: right ? k.color('good', 0) : k.color('bad', 0) })));
+          r += words.length;
         });
       });
       cols.replaceChildren(...colParts);
