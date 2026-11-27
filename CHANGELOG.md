@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.37.1 (2026-11-27)
+
+- The top bar keeps the page menu whole on a phone: a long course title
+  wraps and a long subtitle trails off, where before the menu's name
+  (Encyclopedia, Settings) ran off the right edge.
+
 ## 0.37.0 (2026-11-27)
 
 - The encyclopedia works for a course with no file of its own: the course

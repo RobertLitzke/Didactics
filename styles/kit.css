@@ -138,9 +138,12 @@ p { margin: 0 0 0.75em; }
 /* A logo before the words (topBar's `mark`). */
 .wordmark.with-mark { flex-direction: row; align-items: center; gap: 10px; }
 .wordmark.with-mark > :first-child { flex: none; height: 2.2em; width: auto; }
-.wordmark-words { display: flex; flex-direction: column; }
+.wordmark-words { display: flex; flex-direction: column; min-width: 0; }
+/* On a phone the menu keeps its full name; a long title wraps and a long subtitle trails off. */
+.wordmark { min-width: 0; }
+.wordmark span { overflow: hidden; text-overflow: ellipsis; }
 /* The page menu (shell.ts pageMenu): the current page's name, opening a short list. */
-.topbar-right { display: flex; align-items: center; }
+.topbar-right { display: flex; align-items: center; flex: none; }
 .navmenu { position: relative; }
 .navmenu summary {
   list-style: none; cursor: pointer; display: flex; align-items: center; gap: 6px;
