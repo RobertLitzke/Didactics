@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.36.0 (2026-11-27)
+
+- The radio is gone: the `radio` and `slip` modules, `lessonView`'s and
+  `settingsView`'s `radio` options, `ctx.radio` and the radio-framed check,
+  `RadioProgress`, the `radio` option of `emptyProgress` and `courseStore`,
+  the slip's styles and `--type`. Clouds, the only course with talks, no
+  longer has them (breaking for a course that passed `radio`).
+  `migrateProgress` drops `talk`, `introSeen` and `heard` from an older save
+  and keeps the rest of it.
+
 ## 0.35.0 (2026-11-27)
 
 - No lesson is locked any more. `needs` is advice, like `betterAfter`: a

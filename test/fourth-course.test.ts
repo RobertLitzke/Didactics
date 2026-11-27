@@ -188,7 +188,7 @@ describe('the lesson count', () => {
   it('counts coming lessons when asked', () => {
     const lessons = [lesson('a', 1), lesson('b', 2), lesson('c', 3, undefined, false)];
     const root = el('div');
-    const store = createStore({ key: 'count4', empty: () => emptyProgress('metric', { radio: false }), migrate: (r) => migrateProgress(r, emptyProgress('metric', { radio: false })) });
+    const store = createStore({ key: 'count4', empty: () => emptyProgress('metric'), migrate: (r) => migrateProgress(r, emptyProgress('metric')) });
     lessonView({ lessons, figures: {}, store, prose: (t) => prose(t, { ink: '#000' }), countComing: true })(root, { ...nav, params: { id: 'b' } });
     expect(root.querySelector('.article-intro .eyebrow')!.textContent).toBe('Lesson 2 of 3');
   });

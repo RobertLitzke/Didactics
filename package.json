@@ -1,6 +1,6 @@
 {
   "name": "didactics",
-  "version": "0.35.0",
+  "version": "0.36.0",
   "description": "Small composable libraries for interactive lesson apps: a JSON lesson format and player, live figures, checks, footnotes, a glossary, spaced-repetition review with an Anki export, a lesson tree, and an offline PWA shell and build.",
   "type": "module",
   "license": "UNLICENSED",
@@ -51,7 +51,6 @@
     "./progress": "./src/progress.ts",
     "./progress-code": "./src/progress-code.ts",
     "./quiz": "./src/quiz.ts",
-    "./radio": "./src/radio.ts",
     "./reference": "./src/reference.ts",
     "./resume": "./src/resume.ts",
     "./review": "./src/review.ts",
@@ -65,7 +64,6 @@
     },
     "./settings": "./src/settings.ts",
     "./shell": "./src/shell.ts",
-    "./slip": "./src/slip.ts",
     "./splash": "./src/splash.ts",
     "./sqlite": "./src/sqlite.ts",
     "./srs": "./src/srs.ts",

@@ -56,7 +56,7 @@ describe('review.ts', () => {
   });
 
   it('adds the checks of lessons finished before as new cards, once', () => {
-    const save = emptyProgress('metric', { radio: false });
+    const save = emptyProgress('metric');
     save.lessons.a = { done: true, best: 3, of: 3 };
     const lessons = [lesson('a', 1), lesson('b', 2)];
     const col = fillFromLessons(undefined, lessons, figures, save, naming);
@@ -71,7 +71,7 @@ describe('review.ts', () => {
   });
 
   it('brings the quiz deck in a few new cards a day, keeping old Leitner places', () => {
-    const save = emptyProgress('metric', { radio: false });
+    const save = emptyProgress('metric');
     const now = Date.now();
     save.quiz['c1'] = { box: 3, due: now + 2 * 86400_000 };
     const deck = Array.from({ length: 30 }, (_, i) => ({ id: `c${i}`, question: `Q${i}`, options: ['a', 'b'], why: 'w' }));

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 // Options a second course needs: a logo in the bar, lessons not written yet,
-// a save with no radio, lesson files that keep their layout, extra icons.
+// a save from before the radio was removed, lesson files that keep their layout, extra icons.
 
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
@@ -54,9 +54,9 @@ describe('lessons not written yet', () => {
   });
 });
 
-describe('a save with no radio', () => {
-  it('has no radio fields, and keeps none from what was stored', () => {
-    const empty = emptyProgress('imperial', { radio: false });
+describe('a save from when there was a radio', () => {
+  it('loads, and keeps none of the radio fields', () => {
+    const empty = emptyProgress('imperial');
     expect(empty).not.toHaveProperty('talk');
     expect(empty).not.toHaveProperty('heard');
     const stored = JSON.parse(JSON.stringify({ ...finishLesson(emptyProgress(), 'a', 1, 2, new Date('2026-01-01')), talk: true, heard: { x: [0] } }));
@@ -67,9 +67,10 @@ describe('a save with no radio', () => {
     expect(back.lessons.a).toMatchObject({ done: true, best: 1, of: 2 });
   });
 
-  it('keeps them by default', () => {
+  it('drops them by default too', () => {
     const back = migrateProgress({ talk: false, introSeen: true, heard: { x: [1, 'z'] } });
-    expect(back).toMatchObject({ talk: false, introSeen: true, heard: { x: [1, 0] } });
+    expect(back).not.toHaveProperty('talk');
+    expect(back).not.toHaveProperty('heard');
   });
 });
 

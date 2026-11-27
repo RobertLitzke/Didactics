@@ -1,5 +1,5 @@
-// The settings page every lesson app has: the name on the log, units, the
-// radio, moving progress between devices, what is saved for offline, the app
+// The settings page every lesson app has: the name on the log, units,
+// moving progress between devices, what is saved for offline, the app
 // as one file, and erasing progress. An app says what its own words are and adds any sections it needs.
 
 import { fromDisk, selfContained } from './asset';
@@ -20,8 +20,6 @@ export interface SettingsOptions<S extends Progress> {
   saveFile: string;
   /** A units switch, with the field's label, such as "Heights in". */
   units?: { label: string; imperial: string; metric: string };
-  /** A radio switch, with a line on what the talks are. */
-  radio?: { blurb: string };
   /**
    * The one-file copy of the app (see vite.ts oneFileCopy): its URL and file
    * name, and the bigger copy with every photo inside (vite.ts offlineCopy).
@@ -89,35 +87,6 @@ export function settingsView<S extends Progress>(o: SettingsOptions<S>): View {
                 (units) => store.update((s) => ({ ...s, units })),
               ),
             )
-          : null,
-        o.radio
-          ? [
-              el(
-                'div.field',
-                {},
-                el('span', {}, 'Radio talks'),
-                segmented(
-                  [
-                    { value: 1, label: 'On' },
-                    { value: 0, label: 'Off' },
-                  ] as const,
-                  save.talk ? 1 : 0,
-                  (on) => store.update((s) => ({ ...s, talk: on === 1 })),
-                ),
-              ),
-              el('p.muted', {}, o.radio.blurb),
-              el(
-                'button.btn.btn-ghost',
-                {
-                  type: 'button',
-                  onclick: () => {
-                    store.update((s) => ({ ...s, talk: true, introSeen: false }));
-                    location.hash = `#${o.home ?? '/home'}`;
-                  },
-                },
-                'Hear the opening talk again',
-              ),
-            ]
           : null,
         el('h2', {}, 'Progress'),
         el('p.muted', {}, o.code

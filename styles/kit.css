@@ -1,9 +1,9 @@
 /* Didactics' stylesheet: the shell (top bar, buttons, toasts, the update
-   banner, settings), a lesson on paper, figures, the radio slip, the
+   banner, settings), a lesson on paper, figures, the
    lesson's summary and the quiz. Colours and type come from the custom properties below; an app
    imports this file first and then sets its own values for them (see Clouds'
    src/app/styles/tokens.css), along with @font-face rules for the families it
-   names. The radio slip types in var(--type). README.md lists every
+   names. README.md lists every
    property. */
 
 :root {
@@ -36,8 +36,6 @@
   --stripe-2: #d9a441;
   --stripe-3: #2f7f78;
   --stripe-4: #2b1d14;
-  /* The radio slip and transcripts. */
-  --type: 'Special Elite', 'Courier New', monospace;
   /* How wide the ordinary pages run. */
   --page-width: 720px;
 }
@@ -358,92 +356,9 @@ main { display: block; }
   .lesson-outline button:disabled .part-n { background: none; box-shadow: inset 0 0 0 1px var(--muted); color: var(--muted); }
 }
 
-/* The radio slip: a transcript typed on a torn strip of paper, over the foot
-   of the screen. */
-.radio-slip {
-  position: fixed;
-  left: 50%;
-  bottom: 0;
-  width: min(560px, 100vw - 16px);
-  transform: translate(-50%, 110%);
-  transition: transform 0.28s ease-out;
-  z-index: 30;
-  /* On the wrapper, since the torn edge clips the paper's own shadow. */
-  filter: drop-shadow(0 -4px 14px rgba(0, 0, 0, 0.35));
-}
-.slip-paper {
-  background: #f4ead2;
-  background-image: repeating-linear-gradient(0deg, transparent 0 25px, rgba(42, 37, 71, 0.06) 25px 26px);
-  color: #2b2620;
-  font: 15px/1.55 var(--type);
-  padding: 18px 16px calc(12px + env(safe-area-inset-bottom));
-  clip-path: polygon(0.0% 2.1px, 3.6% 0.9px, 7.1% 3.6px, 10.7% 1.4px, 14.3% 0.6px, 17.9% 3.6px, 21.4% 8.3px, 25.0% 7.2px, 28.6% 6.9px, 32.1% 2.0px, 35.7% 4.8px, 39.3% 2.5px, 42.9% 1.6px, 46.4% 1.0px, 50.0% 1.9px, 53.6% 8.3px, 57.1% 7.5px, 60.7% 7.3px, 64.3% 7.2px, 67.9% 1.7px, 71.4% 2.8px, 75.0% 5.6px, 78.6% 6.6px, 82.1% 7.7px, 85.7% 7.9px, 89.3% 0.8px, 92.9% 5.5px, 96.4% 6.0px, 100.0% 4.6px, 100% 100%, 0% 100%);
-}
-/* Room to read the end of the page with the slip up. */
-body.radio-up main { padding-bottom: 50vh; }
-.radio-slip.in { transform: translate(-50%, 0); }
-/* With room either side of the lesson, the slip stands in the left margin,
-   off the text, below the lesson's outline. */
-@media (min-width: 1360px) {
-  .radio-slip { left: 16px; width: min(440px, calc(50% - 360px - 40px)); transform: translate(0, 110%); }
-  .radio-slip.in { transform: none; }
-  body.radio-up main { padding-bottom: 0; }
-  .radio-reopen { right: auto; left: 16px; }
-}
-.slip-head { display: flex; align-items: center; gap: 8px; border-bottom: 1px dashed rgba(43, 38, 32, 0.4); padding-bottom: 6px; }
-.slip-head p { flex: 1; margin: 0; font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; line-height: 1.3; }
-.slip-head p span { display: block; text-transform: none; letter-spacing: 0; opacity: 0.7; }
-.slip-icon svg, .radio-reopen svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
-.slip-icon .screen, .radio-reopen .screen { fill: currentColor; stroke: none; }
-.slip-btn { background: none; border: 1px solid rgba(43, 38, 32, 0.35); border-radius: 4px; width: 32px; height: 32px; font: inherit; font-size: 18px; line-height: 1; color: inherit; cursor: pointer; }
-.slip-body { max-height: min(46vh, 420px); overflow: hidden; display: flex; flex-direction: column; }
-.radio-slip.folded .slip-body { display: none; }
-.slip-log { overflow-y: auto; padding: 8px 2px 4px; }
-.slip-log p, .radio-transcript p { margin: 0 0 8px; }
-.slip-log b, .radio-transcript b { font-weight: normal; letter-spacing: 0.06em; }
-.slip-log p.you, .radio-transcript p.you { color: #6b3a1f; padding-left: 1.5em; }
-.slip-replies { display: grid; gap: 6px; padding-top: 4px; }
-.slip-reply { text-align: left; font: inherit; color: inherit; background: rgba(255, 255, 255, 0.55); border: 1px solid rgba(43, 38, 32, 0.45); border-radius: 3px; padding: 8px 10px; cursor: pointer; }
-.slip-reply::before { content: '› '; }
-.slip-reply:hover, .slip-reply:focus-visible { background: #fff; }
-.radio-reopen {
-  position: fixed;
-  right: 16px;
-  bottom: calc(16px + env(safe-area-inset-bottom));
-  z-index: 29;
-  width: 48px;
-  height: 48px;
-  border-radius: 50%;
-  border: 0;
-  background: #f4ead2;
-  color: #2b2620;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
-  display: grid;
-  place-items: center;
-  cursor: pointer;
-}
-/* Said when the radio is shut midway: it fades on its own. */
-.butterbar {
-  position: fixed;
-  left: 50%;
-  top: calc(12px + env(safe-area-inset-top));
-  transform: translateX(-50%);
-  width: min(520px, 100vw - 32px);
-  background: #fbe7a6;
-  color: #2b2620;
-  font: 14px/1.4 var(--type);
-  padding: 10px 14px;
-  border-radius: 4px;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
-  z-index: 31;
-  animation: butterbar 5s ease-in forwards;
-}
-@keyframes butterbar { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
-  .radio-slip, .lesson-head { transition: none; }
+  .lesson-head { transition: none; }
 }
-.radio-transcript { background: #f4ead2; color: #2b2620; font: 14px/1.5 var(--type); padding: 10px 14px; border-radius: 3px; }
-.radio-transcript summary { cursor: pointer; margin-bottom: 4px; }
 
 /* A live figure: task line, drawing, one text box (caption, then readout), controls. */
 .fig {
@@ -495,20 +410,7 @@ body.radio-up main { padding-bottom: 50vh; }
 .fig-body .task { margin-top: 12px; }
 .fig-body .actions { margin-bottom: 10px; }
 
-/* The lesson's check (check.ts): one run of questions. Over the radio, the
-   other station's lines are typed on a strip of slip paper around them. */
-.check-wire {
-  background: #f4ead2;
-  color: #2b2620;
-  font: 14px/1.5 var(--type);
-  padding: 10px 12px;
-  border-radius: 3px;
-  margin-top: 12px;
-}
-.check-wire p { margin: 0; }
-.check-wire .check-wire-head { font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; border-bottom: 1px dashed rgba(43, 38, 32, 0.4); padding-bottom: 4px; margin-bottom: 6px; }
-.check-wire-head span { display: block; text-transform: none; letter-spacing: 0; opacity: 0.7; }
-.check-wire-end { margin: 10px 0 12px; }
+/* The lesson's check (check.ts): one run of questions. */
 .check-count { font: 500 0.8rem/1 var(--display); letter-spacing: 0.1em; color: var(--ink-soft); margin: 12px 0 10px; }
 .check-count:empty { display: none; }
 .fig-body > .check-picture { margin-left: 0; margin-right: 0; }

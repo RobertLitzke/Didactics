@@ -1,7 +1,5 @@
 // The part of the save file every lesson app shares: lessons finished and how
-// they went, units, the review cards, and, for an app with a radio (radio.ts),
-// the radio's setting and what was heard. An app
-// adds its own fields alongside these (Clouds' core/save.ts is an example) and repairs them
+// they went, units and the review cards. An app adds its own fields alongside these (Clouds' core/save.ts is an example) and repairs them
 // after migrateProgress has done these.
 
 import { emptyResume, migrateResume, type LessonResume } from './resume';
@@ -21,10 +19,7 @@ export interface LessonRecord {
   skipped?: boolean;
 }
 
-/**
- * The shared save. The radio's fields are there only in an app with a radio,
- * whose save is a RadioProgress, as emptyProgress's is by default.
- */
+/** The shared save. */
 export interface Progress {
   v: 1;
   /** The player's name, as signed on the log. Empty until given. */
@@ -47,38 +42,20 @@ export interface Progress {
    * (srs.ts, review.ts). Absent until the first one.
    */
   review?: Collection;
-  /** Radio talks on. Off, the lessons are a plain workbook. */
-  talk?: boolean;
-  /** The opening talk has been offered once. */
-  introSeen?: boolean;
-  /** Talks heard to the end, with the reply picked at each turn. */
-  heard?: Record<string, number[]>;
 }
 
-/** The save of an app with a radio (radio.ts): the radio's fields are always there. */
-export interface RadioProgress extends Progress {
-  talk: boolean;
-  introSeen: boolean;
-  heard: Record<string, number[]>;
-}
-
-/** How a new save is made: with the radio's fields or without, and whether the reader can change units. */
+/** How a new save is made: whether the reader can change units. */
 export interface EmptyOptions {
-  radio?: boolean;
   /** One unit system for the whole course: migrateProgress then never reads `units` from what was stored. */
   fixedUnits?: boolean;
 }
 
 /**
- * A new save. With `radio: false` it has no radio fields, and migrateProgress
- * given it keeps none from what was stored. With `fixedUnits: true` its
- * `units` stay as given, through every migrateProgress.
+ * A new save. With `fixedUnits: true` its `units` stay as given, through
+ * every migrateProgress.
  */
-export function emptyProgress(units?: Units, o?: EmptyOptions & { radio?: true }): RadioProgress;
-export function emptyProgress(units: Units, o: EmptyOptions & { radio: false }): Progress;
 export function emptyProgress(units: Units = 'metric', o: EmptyOptions = {}): Progress {
-  const base: Progress = { v: 1, name: '', lessons: {}, units, quiz: {}, resume: {}, ...(o.fixedUnits ? { fixedUnits: true as const } : {}) };
-  return o.radio === false ? base : { ...base, talk: true, introSeen: false, heard: {} };
+  return { v: 1, name: '', lessons: {}, units, quiz: {}, resume: {}, ...(o.fixedUnits ? { fixedUnits: true as const } : {}) };
 }
 
 export const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
@@ -88,29 +65,19 @@ export const stringSet = (x: unknown): string[] => (Array.isArray(x) ? [...new S
 
 /**
  * Repair the shared fields of whatever was stored, keeping all that can be
- * kept, onto `empty`. The radio's fields are read only if `empty` has them,
- * and `units` only if `empty` does not have `fixedUnits`.
+ * kept, onto `empty`. `units` is read only if `empty` does not have
+ * `fixedUnits`. Fields `empty` does not have are dropped: the radio's
+ * (talk, introSeen, heard), which saves kept before 0.36, among them.
  * Lesson records are read from `lessons`, or from `shifts`, the name Clouds
  * stored them under first. A `journal` list from before 0.21 is dropped: the
  * journal is gone, and its entries were only ever unlocked by finished lessons.
  */
-export function migrateProgress<P extends Progress = RadioProgress>(raw: unknown, empty: P = emptyProgress() as P): P {
+export function migrateProgress<P extends Progress = Progress>(raw: unknown, empty: P = emptyProgress() as P): P {
   const out: P = { ...empty, lessons: {}, quiz: {}, resume: {} };
   delete (out as Partial<Record<'journal', unknown>>).journal;
-  const radio = typeof empty.talk === 'boolean';
-  if (radio) out.heard = {};
   if (!isObj(raw)) return out;
   if (typeof raw.name === 'string') out.name = raw.name.slice(0, 40);
   if (!empty.fixedUnits && (raw.units === 'metric' || raw.units === 'imperial')) out.units = raw.units;
-  if (radio) {
-    if (typeof raw.talk === 'boolean') out.talk = raw.talk;
-    if (raw.introSeen === true) out.introSeen = true;
-    if (isObj(raw.heard)) {
-      for (const [id, picks] of Object.entries(raw.heard)) {
-        if (Array.isArray(picks)) out.heard![id] = picks.map((n) => Math.max(0, Math.floor(Number(n) || 0)));
-      }
-    }
-  }
   if (isObj(raw.quiz)) {
     for (const [id, st] of Object.entries(raw.quiz)) {
       if (!isObj(st)) continue;

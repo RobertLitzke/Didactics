@@ -16,7 +16,7 @@ import { createStore } from '../src/store';
 
 globalThis.IntersectionObserver ??= class { observe() {} disconnect() {} } as unknown as typeof IntersectionObserver;
 
-const store = (key: string) => createStore({ key, empty: () => emptyProgress('metric', { radio: false }), migrate: (r) => migrateProgress(r, emptyProgress('metric', { radio: false })) });
+const store = (key: string) => createStore({ key, empty: () => emptyProgress('metric'), migrate: (r) => migrateProgress(r, emptyProgress('metric')) });
 const nav = { params: {}, navigate: () => {}, replace: () => {} };
 
 const push = figure(['far'], (ctx, t) => {
@@ -146,7 +146,7 @@ describe('Settings in a course with no photos', () => {
       settingsView(o)(root, nav);
       return [...root.querySelectorAll('h2')].find((h) => h.textContent === 'The app as one file')!.nextElementSibling!.textContent!;
     };
-    const base = { store: s, empty: () => emptyProgress('metric', { radio: false }), appName: 'Circuitry', saveFile: 'c.json' };
+    const base = { store: s, empty: () => emptyProgress('metric'), appName: 'Circuitry', saveFile: 'c.json' };
     expect(words({ ...base, oneFile: { href: 'c.html', name: 'c.html' } })).not.toMatch(/photo/);
     expect(words({ ...base, oneFile: { href: 'c.html', name: 'c.html' }, offline: { noun: 'photos' } })).toContain('Everything but the photos');
     expect(words({ ...base, oneFile: { href: 'c.html', name: 'c.html', text: 'Our words.' } })).toBe('Our words.');
@@ -173,9 +173,9 @@ describe('the lesson count', () => {
 
 describe('a course with one unit system', () => {
   it('keeps its units whatever was stored, and Settings offers no switch', () => {
-    const empty = emptyProgress('metric', { radio: false, fixedUnits: true });
+    const empty = emptyProgress('metric', { fixedUnits: true });
     expect(migrateProgress({ units: 'imperial', name: 'Rob' }, empty)).toMatchObject({ units: 'metric', name: 'Rob', fixedUnits: true });
-    expect(migrateProgress({ units: 'imperial' }, emptyProgress('metric', { radio: false })).units).toBe('imperial');
+    expect(migrateProgress({ units: 'imperial' }, emptyProgress('metric')).units).toBe('imperial');
     const s = createStore({ key: 'fixed', empty: () => empty, migrate: (r) => migrateProgress(r, empty) });
     const root = el('div');
     settingsView({ store: s, empty: () => empty, appName: 'C', saveFile: 'c.json', units: { label: 'Units', imperial: 'ft', metric: 'm' } })(root, nav);

@@ -8,11 +8,10 @@
 
 import { el, svg, type Child } from './dom';
 import type { Progress } from './progress';
-import type { Talk } from './radio';
 import { makeRng, type Rng } from './rng';
 
 export interface FigureContext {
-  /** The reader's progress and settings (units, the radio); an app may pass its own larger save. */
+  /** The reader's progress and settings (units); an app may pass its own larger save. */
   save: Progress;
   /** Aborted when the lesson closes; figures that animate stop then, and only run while on screen. */
   closed: AbortSignal;
@@ -20,11 +19,6 @@ export interface FigureContext {
   score: (right: number, of: number) => void;
   /** This block's memory across visits, when the lesson keeps one (resume.ts); see Task. */
   memo?: Memo;
-  /**
-   * In the lesson's check, with the radio on: the check's talk, which frames
-   * the questions (check.ts), and the station it comes from.
-   */
-  radio?: { talk: Talk; them?: { call: string; place: string } };
   /**
    * A question of the lesson's check has been answered: the lesson passes it
    * on, to be kept for review (review.ts). Absent outside a lesson.

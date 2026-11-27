@@ -4,7 +4,7 @@ Small libraries for building interactive explainers: lessons written as
 JSON, made of paragraphs and live figures that show cause and effect, with
 tasks that open the next part, a check at the end, and a summary of the
 lesson's main points. Alongside the lessons there are footnotes, a glossary, a lesson tree,
-spaced-repetition review in Anki's shape (with an Anki export), optional radio talks typed out on a paper slip, a
+spaced-repetition review in Anki's shape (with an Anki export), a
 settings page, and a PWA shell and build that work offline and as a single
 HTML file.
 
@@ -25,7 +25,7 @@ lessons, its figures, its palette, its store, its words. Nothing in Didactics
 is subclassed or overridden, and nothing in it reaches into an app. For
 example:
 
-- `lessonView({ lessons, figures, store, prose, radio?, hero?, intro? })`
+- `lessonView({ lessons, figures, store, prose, hero?, intro? })`
   returns a route view. The figures are a plain `{ name: factory }` map; the
   hero picture and the intro lines are functions the app hands in.
 - `createStore({ key, empty, migrate })` knows nothing about the save's
@@ -38,7 +38,7 @@ example:
   after importing it.
 
 Each module can be used without the others above it. `dom`, `rng`, `store`,
-`units`, `radio`, `resume`, `blocks`, `asset`, `offline`, `sqlite` and `vite` import
+`units`, `resume`, `blocks`, `asset`, `offline`, `sqlite` and `vite` import
 nothing from the rest; `course` only `blocks`; `quiz` only `rng`; `srs` only ts-fsrs; `anki` only `srs` and `sqlite`; `router`, `ui`, `shell`, `draw`, `footnote`,
 `splash`, `update` and `overflow` only `dom`. The lesson player (`lesson`) is the one
 that brings the most together.
@@ -136,7 +136,7 @@ pin back before committing.
 | `scaffold` | Node only: `scaffold(options)`, the files of a new course, which `didactics-course new` writes; `courseId`, `squarePng` |
 | `shell` | `appShell({ mount, title, subtitle?, mark?, nav, fullScreen? })`: the top bar with the wordmark and the dropdown page menu, with `menuFoot` under its pages; also `topBar`, `pageMenu`, `versionFoot` (the release, the build and a Check for updates button) |
 | `ui` | `page()`, `toast()`, `segmented()`, `sheet()` (a card over the page), `freshSeed()` |
-| `settings` | `settingsView({ store, empty, appName, saveFile, units?, radio?, offline?, oneFile?, sections?, about? })`; `offline: { noun }` shows how many of the course's large files (the build's `offline.json`) are saved on the device, with a button to save the rest (and one to let them go), `oneFile.offline` offers the copy with photos inside |
+| `settings` | `settingsView({ store, empty, appName, saveFile, units?, offline?, oneFile?, sections?, about? })`; `offline: { noun }` shows how many of the course's large files (the build's `offline.json`) are saved on the device, with a button to save the rest (and one to let them go), `oneFile.offline` offers the copy with photos inside |
 | `update` | `watchForUpdates({ title, text, icon?, beforeReload? })`, gets a new deploy into the installed app, with a "new version" banner; `checkForUpdates()` looks now and applies what it finds; `icon` defaults to `UPDATE_ICON` from `update-icon` (circling arrows on a navy tile) |
 | `splash` | `showSplash({ src, alt })`, a poster as the loading screen |
 | `asset` | `assetFrom(siteUrl)`, `fromDisk` (lets the one-file copy fetch photos from the live site), `selfContained` (the offline copy, photos inlined) |
@@ -147,7 +147,7 @@ pin back before committing.
 | `styles/plain-type.css` | The plain skin, for a course whose display face is a text face: headings keep their case, labels in the body face. Import after kit.css |
 | `kit` | `courseKit(COL)`: a course's `slider` and `prose` coloured by its palette's keys, and `tint(hex, alpha)` |
 | **Lessons** | |
-| `progress` | The shared save fields (`Progress`): lessons done, best scores, units, review, lessons left part way, and the radio's fields (`RadioProgress`) unless made with `emptyProgress(units, { radio: false })`. Also `emptyProgress`, `migrateProgress`, `finishLesson`, `markDone`, `markNotDone`, `skipLesson`, `passed`, `moveLesson` |
+| `progress` | The shared save fields (`Progress`): lessons done, best scores, units, review, and lessons left part way. Also `emptyProgress`, `migrateProgress`, `finishLesson`, `markDone`, `markNotDone`, `skipLesson`, `passed`, `moveLesson` |
 | `progress-code` | A short code for which lessons are done, to carry to another device: `progressCode`, `readProgressCode`, `applyDone`, `cleanCode`, `codeProblem` |
 | `blocks` | The typed blocks of a lesson's JSON (`text`, `key_ideas`, `interactive_diagram`, `diagram`, `quiz`), `isDiagram`, `lessonShapeProblems`; the reference file's (`RefBlock`, `RefSection`, `referenceShapeProblems`) |
 | `lesson` | The lesson JSON types, `prose(text, palette, notes?)`, `lessonView(options)` (the lesson player and its summary), `lessonTexts()`, `lessonProblems()` for content tests, `diagramType(factory)` |
@@ -162,7 +162,7 @@ pin back before committing.
 | `globe` | Any round body seen from any side: places as unit vectors (`xyz`, `lonLat`, `slerp`, `arc`, `circle`, Euler-pole rotations), an orthographic view (`globeView`, `viewFrom`, `project`, `unproject`), shapes cut at the limb (`clipRing`, `capPolygon`, `clipLine`), `GlobePainter` (disc, rings, caps, lines, graticule, `night` from a sun direction, `raster` to wrap a relief or a picture on it, dots, labels, arrows, `cutOpen` an octant to show the shells inside), and `dragGlobe` to turn it by hand and move handles on it |
 | `cutaway` | The Earth cut along a line, from what is known at the surface: `section(a, b, { relief, boundaries, dipAt })` reads heights along the great circle, continental or ocean crust, sea-floor age from depth and plate thickness from age, and sends a slab down under the higher side at each trench, with the volcanoes over 100 km of slab; `drawSection` draws it true to scale at plate scale or as a slice down to the centre |
 | `draw` | SVG pieces: `still`, `label`/`small`/`note`/`heading`, `line`, `polyline`, `arrow`, `wavy`, `curve`, `hexagon`, `redraw` |
-| `check` | `check((ctx, options, rng) => steps)`, the figure that ends a lesson: one run of questions (each a picture, a question, choices, an answer and a why) under one count and one score, framed by the radio when it is on |
+| `check` | `check((ctx, options, rng) => steps)`, the figure that ends a lesson: one run of questions (each a picture, a question, choices, an answer and a why) under one count and one score |
 | `resume` | Lessons left part way: `LessonResume`, `lessonSignature`, `resumeFor`, `migrateResume`. `lessonView` uses it by itself |
 | `footnote` | Footnotes that open in a popup, or sit in the margin on a wide screen: `footnoteSet`, `footnoteMarker`, `openFootnote`, `closeFootnote`, `sideNotes`, `footnoteLegend`, `footnoteProblems` |
 | `encyclopedia` | A site-wide encyclopedia of ideas, people, places and things, with a page per course (its one-page glossary): `useEncyclopedia`, `encyclopediaView`, `entryLink` (the `[[words]]` link in lesson text), `readEntries`, `entryIndex`, `encyclopediaProblems`, `entryLinkProblems`; the build serves the data (`vite` `encyclopediaModule`, `readEncyclopedia`) |
@@ -186,9 +186,6 @@ pin back before committing.
 | `review-all` | `allCoursesReview({ courses: [{ key, title, save, href, icon?, theme? }] })`, every course's cards in one sitting, each in its colours, answers written back to each save, one .apkg of all; style with `didactics/styles/review-all.css` |
 | `review-view` | `reviewView({ store, title, lessons, figures, deck?, media?, blurb? })`, the review page: today's counts, decks, sittings with Anki's four buttons, options, and the .apkg download |
 | `quiz` | The flash-card shape (`Card`, `conceptCard` for hand-written cards) a course's deck is written in |
-| **Radio** | |
-| `radio` | Talk, Turn and Reply types, `transcript()` |
-| `slip` | `createSlip({ stations, snubs, signOff, onHeard, onOff })` returns `{ play, clear }`, the typewriter slip |
 
 Each source file opens with a comment saying what it is for, and each export
 has a doc comment.
@@ -238,13 +235,11 @@ import { createStore } from 'didactics/store';
 export const store = createStore({ key: 'levers.save', empty: emptySave, migrate });
 ```
 
-An app with no radio makes its save with `emptyProgress('metric', { radio:
-false })`: it then has no `talk`, `introSeen` or `heard`, and
-`migrateProgress` given it keeps none of them from an older save. A course
-with one unit system adds `fixedUnits: true`: its `units` then stay as
-given whatever was stored, and Settings shows no units switch. With a
-radio, the save type is `RadioProgress` (or extends it), which is what
-`emptyProgress` returns by default.
+A course with one unit system makes its save with `emptyProgress('metric',
+{ fixedUnits: true })`: its `units` then stay as given whatever was stored,
+and Settings shows no units switch. Fields the empty save does not have are
+dropped by `migrateProgress`, such as the radio talks' `talk`, `introSeen`
+and `heard` that saves kept before 0.36.
 
 If you add your own fields, repair them in `migrate` after
 `migrateProgress` runs. Clouds' `src/core/save.ts` shows how. Rename a lesson
@@ -568,8 +563,7 @@ itself and keeps it in the save under `resume`, by lesson id:
   are put back where they were (only sliders the figure leaves unlocked, so
   a guess-first figure still waiting for its guess stays locked);
 - each check's score is kept, so the summary's score adds up the same;
-- the opening radio talk is not played again past the first part, and a
-  footnote popup is never reopened.
+- a footnote popup is never reopened.
 
 It is saved at once when a task is done or a part is passed, a moment after
 a slider or the scroll stops, and when the page is hidden or closed.
@@ -680,7 +674,7 @@ npx didactics-course import course.json --dry-run                       # say wh
 
 The file is `{ "format": "didactics-course", "version": 1, "title", "exported", "_howTo", "files" }`,
 with each JSON file of the course under its path from the repository root
-(lessons, and anything else kept in JSON, such as radio talks, quiz cards or
+(lessons, and anything else kept in JSON, such as quiz cards or
 a glossary). Import checks every lesson's blocks before it writes anything.
 Run both from the repository root.
 
@@ -868,12 +862,12 @@ defineCourse({
 ```
 
 `defineCourse` makes the save (progress only, metric; `save: { units,
-fixedUnits, radio }` to change that, or `save: { store, empty }` to hand in
+fixedUnits }` to change that, or `save: { store, empty }` to hand in
 your own), the top bar with its page menu, a home page with the lessons as a
 tree (`branches` for forks, `welcome` for words under the title, `hero` for a
 picture across the top with the title over it), the lesson
 player at `/lesson/:id` (`lessonPath` to change it; `lesson: { hero, intro,
-radio, noun, countComing }` for its other options), Settings, the update
+noun, countComing }` for its other options), Settings, the update
 banner in a build, and the overflow strip in dev. It returns `{ store, empty,
 router, shell, text, asset }`. More, each optional:
 
@@ -909,7 +903,7 @@ router, shell, text, asset }`. More, each optional:
   `offline: { noun, retire? }` (Settings' Offline section: how many of the
   course's large files, the build's `offline.json`, are on the device; on a
   site whose worker precaches only the pages, a button saves them all), `splash`, `update`, and `settings` for anything else on
-  that page (units label, radio blurb, more sections).
+  that page (units label, more sections).
 
 Clouds' `src/main.ts` uses nearly all of them. A course that wants a
 different arrangement can still put the parts together itself:
@@ -961,7 +955,6 @@ otherwise it says "Up to date" or that the app is offline.
 - `hero(lesson)`: the picture above the paper.
 - `intro(lesson)`: extra lines under the lede, such as Clouds' chips naming
   the clouds a lesson introduces.
-- `radio`: the lesson's talks (see below).
 - `home`: the route the back arrow goes to.
 - `noun`: what a lesson is called. The default is "Lesson".
 - `branches` and `lessonPath`: for the buttons at the lesson's end (see
@@ -1060,7 +1053,7 @@ the list has moved too far. `courseHome` does all of this by itself.
 ### Layout and theme
 
 The page layout (top bar, `.page` column, buttons, the lesson on paper,
-figures, slip, summary, quiz, settings) is all in `kit.css`, and everything a
+figures, summary, quiz, settings) is all in `kit.css`, and everything a
 course would change about it is a custom property with a default there.
 Import `kit.css`, then set your own values in a `:root` rule, and add
 `@font-face` rules for the fonts you name. Clouds' `src/app/styles/tokens.css`
@@ -1079,7 +1072,6 @@ is a full example.
 | `--display` | The wordmark's subtitle, the menu, labels, tags |
 | `--head`, `--head-settings` | Headings, the wordmark and buttons: Fraunces (bundled, soft axis up) unless a course says otherwise |
 | `--stripe-1` … `--stripe-4` | The four-colour band under the top bar |
-| `--type` | The typewritten radio slip |
 | `--radius` | Card corners |
 | `--page-width` | How wide ordinary pages run (720px) |
 
@@ -1140,29 +1132,6 @@ const next = nextCard(col, queue);                   // a card missed a minute a
 col = answer(col, next!.id, Rating.Good, Date.now(), { took: 3200 });
 const bytes = await (await import('didactics/anki')).toApkg(col);   // for Anki
 ```
-
-### Radio talks (optional)
-
-```ts
-import { createSlip } from 'didactics/slip';
-const slip = createSlip({
-  stations: { them: { call: 'G2XX', place: 'The workshop' }, you: { call: 'G2YOU', place: 'Home' } },
-  signOff: 'Thanks. Signing off.',
-  onHeard: (id, picks) => store.update((s) => ({ ...s, heard: { ...s.heard, [id]: picks } })),
-  onOff: () => store.update((s) => ({ ...s, talk: false })),
-});
-lessonView({ …, radio: { talks: (id) => TALKS[id] ?? [], play: slip.play, clear: slip.clear } });
-```
-
-A talk has `{ id, cue: 'start' | 'check', when, turns: [{ them, replies?: [{ say, back?, right?, off? }] }] }`.
-The `start` talk plays once, on the slip, when the lesson opens, and only if
-the reader has the radio on. The `check` talk is not played: with the radio
-on, `lessonView` hands it to the check's figures as `ctx.radio`, and a `check`
-figure types its first line above the questions and its last line under the
-score, so the questions come over the air without a second quiz. Give it two
-turns with no replies. Pass `them: stations.them` in `radio` to head it with
-the call sign. Pass `radio: { blurb }`
-to `settingsView` to show the on/off switch.
 
 ### Pictures: where they come from and how they are credited
 

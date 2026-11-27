@@ -13,15 +13,10 @@
 // to the same colour in a figure, and [^id] for a footnote from the lesson's
 // `footnotes` table, which opens in a popup (footnote.ts).
 //
-// With a radio (radio.ts, slip.ts) and the reader's radio setting on, a talk
-// comes on as the lesson opens, only the first time through. The check's talk
-// is not played on the slip: it is handed to the check's figures, which type
-// it above and below their questions (check.ts), so the check is one thing.
-//
 // A reader who leaves part way (another page, a reload, the app closed) comes
 // back to where they were: the parts they had opened, the figures they had
 // done and how they had set them, their check answers, and the place on the
-// page (resume.ts). The opening talk is not played again past the first part.
+// page (resume.ts).
 // Finishing the lesson forgets the place but keeps what the figures were left
 // with. A lesson already finished opens in full with nothing to do first: its
 // summary at the top, then every part with no gates, its figures as the
@@ -33,7 +28,6 @@ import { placeCaption, type AnsweredQuestion, type FigureContext, type FigureFac
 import { closeFootnote, footnoteLegend, footnoteMarker, footnoteProblems, footnoteSet, sideNotes, type FootnoteSet, type Footnotes } from './footnote';
 import { entryLink } from './encyclopedia';
 import { finishLesson, markDone, markNotDone, type Progress } from './progress';
-import type { Cue, Talk } from './radio';
 import { blockKey, emptyResume, lessonSignature, resumeFor, type LessonResume } from './resume';
 import type { View } from './router';
 import type { Store } from './store';
@@ -129,8 +123,6 @@ export interface LessonViewOptions<L extends Lesson, S extends Progress> {
   hero?: (lesson: L) => Child;
   /** More under the lede, such as the names a lesson introduces. */
   intro?: (lesson: L) => Child;
-  /** The lesson's radio talks, the slip to play them on, and the station they come from. */
-  radio?: { talks: (lessonId: string) => readonly Talk[]; play: (talk: Talk) => Promise<boolean>; clear: () => void; them?: { call: string; place: string } };
   /** Where the back arrow and the summary's button go. Default /home. */
   home?: string;
   /**
@@ -252,20 +244,13 @@ export function lessonView<L extends Lesson, S extends Progress>(o: LessonViewOp
     const scoreTotal = () => Object.values(here.scores).reduce((t, [r, n]) => ({ right: t.right + r, of: t.of + n }), { right: 0, of: 0 });
     const footnotes = lesson.footnotes ?? {};
     const notes = footnoteSet(footnotes, lessonTexts(lesson), (t) => o.prose(t));
-    const talks = o.radio?.talks(lesson.id) ?? [];
-    const talking = Boolean(o.radio) && save.talk && !replay;
-    /** The talk on this cue, if the radio is on and it has not been heard. */
-    const waiting = (c: Cue) => (talking ? talks.find((t) => t.cue === c && !o.store.get().heard?.[t.id]) : undefined);
     const ctx: FigureContext = { save, closed: closed.signal, score: () => {} };
     /** A block's own context: its score, and its memory between visits. */
-    // The check's talk frames the check itself, whenever the radio is on.
-    const checkTalk = o.radio && save.talk ? talks.find((t) => t.cue === 'check') : undefined;
     const blockCtx = (part: number, key: string, figure: string): FigureContext => {
       let mine: [number, number] | undefined;
       return {
         ...ctx,
         answered: o.answered ? (q) => o.answered!(lesson, key, figure, q) : undefined,
-        radio: checkTalk && part === lesson.parts.length - 1 ? { talk: checkTalk, them: o.radio!.them } : undefined,
         score: (right, of) => {
           mine = mine ? [mine[0] + right, mine[1] + of] : [right, of];
           here.scores[key] = mine;
@@ -473,9 +458,6 @@ export function lessonView<L extends Lesson, S extends Progress>(o: LessonViewOp
         article.append(onwardButtons());
         return;
       }
-      const opening = waiting('start');
-      // Coming back past the first part, the reader has heard it start already.
-      if (opening && here.part === 0) void o.radio!.play(opening);
       for (const [i, part] of lesson.parts.entries()) {
         reached(i);
         const last = i === lesson.parts.length - 1;
@@ -524,7 +506,6 @@ export function lessonView<L extends Lesson, S extends Progress>(o: LessonViewOp
       alive = false;
       closed.abort();
       closeFootnote();
-      o.radio?.clear();
     };
   };
 }

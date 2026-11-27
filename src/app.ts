@@ -19,7 +19,7 @@ import { glossaryFromLessons, glossaryView, mergeGlossary, type GlossaryEntry } 
 import { lessonView, type Lesson, type LessonViewOptions } from './lesson';
 import { offlineFiles, retireWhenSaved } from './offline';
 import { creditsView, type CreditsViewOptions, type Photo } from './photos';
-import { emptyProgress, migrateProgress, type EmptyOptions, type Progress, type Units } from './progress';
+import { emptyProgress, migrateProgress, type Progress, type Units } from './progress';
 import type { Card } from './quiz';
 import { recordAnswer } from './review';
 import { releaseAbout, releaseSlip, type CourseRelease } from './release';
@@ -74,8 +74,6 @@ export type CourseSave<S extends Progress> =
       units?: Units;
       /** One unit system only: no switch in Settings. */
       fixedUnits?: boolean;
-      /** Keep the radio's fields; on by default when `lesson.radio` is given. */
-      radio?: boolean;
     };
 
 export interface CourseOptions<L extends Lesson, S extends Progress, C extends Card = Card, P extends Photo = Photo> {
@@ -98,7 +96,7 @@ export interface CourseOptions<L extends Lesson, S extends Progress, C extends C
   figures: Readonly<Record<string, FigureFactory>>;
   /** A paragraph's markup to a node, usually prose with the course's palette. */
   prose: (text: string, notes?: FootnoteSet) => HTMLElement;
-  /** The lesson player's other options: hero, intro, radio, noun, countComing. */
+  /** The lesson player's other options: hero, intro, noun, countComing. */
   lesson?: Omit<LessonViewOptions<L, S>, 'lessons' | 'figures' | 'store' | 'prose' | 'home'>;
   /** Where a lesson opens, as "/lesson/:id". Default "/lesson". */
   lessonPath?: string;
@@ -169,7 +167,7 @@ export interface CourseOptions<L extends Lesson, S extends Progress, C extends C
    */
   textPieces?: CoursePiece[] | LessonPiecesFrom<L>;
 
-  /** Settings beyond what defineCourse fills in (units label, radio blurb, more sections). */
+  /** Settings beyond what defineCourse fills in (units label, more sections). */
   settings?: Partial<Omit<SettingsOptions<S>, 'store' | 'empty'>>;
   /**
    * The live site, ending in /, so the one-file copy opened from disk fetches
@@ -226,10 +224,9 @@ export interface Course<S extends Progress> {
 const isEdits = (t: object): t is CourseEdits => 'load' in t && 'reset' in t;
 
 /** The save and its store, from the course's settings. */
-export function courseStore<S extends Progress>(id: string, save: CourseSave<S> = {}, radio = false): { store: Store<S>; empty: () => S } {
+export function courseStore<S extends Progress>(id: string, save: CourseSave<S> = {}): { store: Store<S>; empty: () => S } {
   if (save.store) return save;
-  const make = emptyProgress as (units: Units, o: EmptyOptions) => Progress;
-  const empty = () => make(save.units ?? 'metric', { radio: save.radio ?? radio, fixedUnits: save.fixedUnits }) as S;
+  const empty = () => emptyProgress(save.units ?? 'metric', { fixedUnits: save.fixedUnits }) as S;
   return { store: createStore({ key: save.key ?? `${id}.save`, empty, migrate: (raw) => migrateProgress(raw, empty()) }), empty };
 }
 
@@ -295,7 +292,7 @@ export function courseHome<L extends Lesson, S extends Progress>(o: {
 /** Boots the course: makes its store, shell, routes and Settings, and starts the router. */
 export function defineCourse<L extends Lesson, S extends Progress = Progress, C extends Card = Card, P extends Photo = Photo>(o: CourseOptions<L, S, C, P>): Course<S> {
   const asset = o.site ? assetFrom(o.site) : (p: string) => p;
-  const { store, empty } = courseStore<S>(o.id, o.save, !!o.lesson?.radio);
+  const { store, empty } = courseStore<S>(o.id, o.save);
   const encFile = o.encyclopedia && `encyclopedia/${o.encyclopedia.course}.json`;
   const textOptions = o.text && !isEdits(o.text) && encFile && o.encyclopedia!.data.files[encFile]
     ? { ...o.text, files: { ...o.text.files, [encFile]: o.encyclopedia!.data.files[encFile] } }

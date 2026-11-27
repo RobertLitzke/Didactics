@@ -78,9 +78,8 @@ describe('defineCourse', () => {
     expect(document.querySelector('.navmenu summary')!.textContent).toBe('Home');
   });
 
-  it('makes a save with or without the radio, or takes the one it is given', () => {
-    expect('talk' in courseStore('x').empty()).toBe(false);
-    expect('talk' in courseStore('x', {}, true).empty()).toBe(true);
+  it('makes a save, or takes the one it is given', () => {
+    expect(courseStore('x').empty()).toMatchObject({ units: 'metric', lessons: {} });
     expect(courseStore('x', { units: 'imperial', fixedUnits: true }).empty()).toMatchObject({ units: 'imperial', fixedUnits: true });
     const given = courseStore('y');
     expect(courseStore('z', given).store).toBe(given.store);
