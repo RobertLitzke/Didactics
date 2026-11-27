@@ -80,6 +80,15 @@ describe('lesson tree', () => {
     expect((view.querySelector('.tree-fork .tree-rail') as HTMLElement).hidden).toBe(true);
   });
 
+  it('tints a branch with its own colour, so its done lessons take that colour, and leaves one without alone', () => {
+    const branches = [{ ...BRANCHES[0], color: 'var(--violet)' }, BRANCHES[1]];
+    const view = treeView({ lessons: LESSONS, branches, save: emptyProgress(), card: () => null });
+    const [fork, leaf] = [...view.querySelectorAll<HTMLElement>('.tree-fork')];
+    expect(fork.className).toBe('tree-fork tree-tinted');
+    expect(fork.style.getPropertyValue('--branch')).toBe('var(--violet)');
+    expect(leaf.className).toBe('tree-fork tree-leaf');
+  });
+
   it('names branch lessons by their prefix, and leaves the trunk lesson just before out of what a lesson waits for', () => {
     const codes = lessonCodes(LESSONS, BRANCHES);
     expect([...codes.values()]).toEqual(['1', '2', '3', 'X1', 'X2', 'X3', '7']);

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.36.2 (2026-11-27)
+
+- A done lesson inside a branch with a `color` shows that colour on its dot,
+  its card's left edge and its Again button, in place of the trunk's teal.
+  The fork carries a `tree-tinted` class; a branch with no colour is unchanged.
+
 ## 0.36.1 (2026-11-27)
 
 - The `groups` sorter wraps a long thing's name on its card and in its

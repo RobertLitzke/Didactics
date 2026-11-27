@@ -990,6 +990,12 @@ everything before it passed. The app draws each lesson's card from the
 `wanting` (unmet `betterAfter`) lessons; `missing` leaves out the trunk lesson
 just before, which the trunk's order already says).
 
+A branch's `color` (any CSS colour, usually one of the course's tokens) draws
+its pill, rail and title, and also its done lessons: the dot, the card's left
+edge and the Again button take the colour with a fifth white mixed in, so the
+darker ones still read on the card. A branch with no `color` keeps the trunk's
+teal (or the course's `--go-done`).
+
 Beside the go button, `markToggle(save, id, store.update, redraw)` gives the
 small Mark done / Mark not done button (`markDone` and `markNotDone` in
 `progress`), and `doneLine(rec)` the line under a done card: its check score,

@@ -872,6 +872,12 @@ body.sheet-up { overflow: hidden; }
 .tree-rail[hidden] { display: none; }
 .tree-leaf .tree-rail { margin-top: 0; }
 .tree-leaf-title { margin: 6px 0 4px 22px; font: 500 0.85rem/1 var(--display); letter-spacing: 0.08em; text-transform: uppercase; color: var(--branch); }
+/* A branch with its own colour (tree-tinted) draws its done lessons in it: the
+   dot, the card's left edge and the Again button. A fifth white lifts the darker
+   branch colours to at least 3.8:1 on the page and the card in every course;
+   the tick sits in the page colour. A branch with no colour keeps the teal. */
+.tree-tinted { --go-done: color-mix(in srgb, var(--branch) 80%, #fff); }
+.tree-tinted .is-done > .tree-dot { background: var(--go-done); color: var(--bg); }
 
 /* ---- Reference (reference.ts): contents, then sections on paper -------- */
 .reference .contents { list-style: none; padding: 0; margin: 0 0 8px; display: grid; gap: 4px; }

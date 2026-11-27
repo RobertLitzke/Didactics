@@ -184,6 +184,15 @@ function writeOpen(key: string | undefined, open: Set<string>): void {
 }
 
 /**
+ * A branch's colour goes on its fork as --branch. A fork with its own colour
+ * is also `tree-tinted`, so kit.css draws its done lessons (dot, card edge and
+ * Again) in that colour; one without keeps the trunk's teal.
+ */
+function forkAttrs(b: TreeBranch, base: string): { className: string; style: string } {
+  return b.color ? { className: `${base} tree-tinted`, style: `--branch: ${b.color}` } : { className: base, style: '' };
+}
+
+/**
  * The tree: an ordered list of the trunk's lessons, with each branch's pill
  * after the lesson it forks from. The pill holding Next or a lesson left part
  * way starts open, as do any
@@ -224,10 +233,10 @@ export function treeView<L extends TreeLesson>(o: TreeOptions<L>): HTMLElement {
       el('span.tree-pill-count', {}, `${done}/${lessons.length}`),
       el('span.tree-pill-promise', {}, b.promise),
     );
-    return el('li.tree-fork', { style: b.color ? `--branch: ${b.color}` : '' }, button, rail);
+    return el('li.tree-fork', forkAttrs(b, 'tree-fork'), button, rail);
   };
 
-  const leaf = (b: TreeBranch) => el('li.tree-fork.tree-leaf', { style: b.color ? `--branch: ${b.color}` : '' },
+  const leaf = (b: TreeBranch) => el('li.tree-fork.tree-leaf', forkAttrs(b, 'tree-fork tree-leaf'),
     el('p.tree-leaf-title', {}, b.title),
     el('ol.tree-rail', {}, inBranch(b).map(nodeEl)),
   );
