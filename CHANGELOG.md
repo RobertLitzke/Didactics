@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.41.1 (2026-11-28)
+
+- The end of a part is tighter: once its tasks are done, the line above
+  Continue ("Done. On to the next part.", "Check done.") goes, as the
+  enabled button says it. "Finish the tasks above to go on." still shows
+  while tasks wait. Less space around the button and under the paper.
+
 ## 0.41.0 (2026-11-28)
 
 - A new top for every lesson: a band in the course's colour, rounded at the

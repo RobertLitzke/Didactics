@@ -436,7 +436,8 @@ export function lessonView<L extends Lesson, S extends Progress>(o: LessonViewOp
       void ready.then(() => {
         skip.remove();
         btn.disabled = false;
-        hint.textContent = last ? 'Check done.' : 'Done. On to the next part.';
+        // Ready: the enabled button says it all, so the line above it goes.
+        hint.remove();
       });
       return new Promise((resolve) => btn.addEventListener('click', () => {
         box.remove();

@@ -176,6 +176,24 @@ describe('the top of a lesson', () => {
   });
 });
 
+describe('the end of a part', () => {
+  it('drops the line above Continue once the part is done, and keeps it while tasks wait', async () => {
+    const { store } = courseStore('gate');
+    const root = document.createElement('div');
+    const plain = { ...lesson('a', 1), parts: [{ title: 'One', blocks: [{ type: 'text' as const, text: 'Hi.' }] }, { title: 'Two', blocks: [{ type: 'text' as const, text: 'Bye.' }] }] };
+    lessonView({ lessons: [plain, lesson('b', 2)], figures: { push }, store, prose: (t) => prose(t, {}) })(root, { params: { id: 'a' }, navigate: () => {}, replace: () => {} });
+    await settle();
+    await settle();
+    const btn = root.querySelector<HTMLButtonElement>('.gate .btn-big')!;
+    expect(btn.disabled).toBe(false);
+    expect(root.querySelector('.gate-hint')).toBeNull();
+    const waiting = document.createElement('div');
+    lessonView({ lessons: [lesson('b', 2)], figures: { push }, store, prose: (t) => prose(t, {}) })(waiting, { params: { id: 'b' }, navigate: () => {}, replace: () => {} });
+    await settle();
+    expect(waiting.querySelector('.gate-hint')!.textContent).toBe('Finish the tasks above to go on.');
+  });
+});
+
 describe('scaffold', () => {
   const files = scaffold({ id: 'levers', title: 'Levers', didactics: 'github:RobertLitzke/Didactics#abc' });
 
