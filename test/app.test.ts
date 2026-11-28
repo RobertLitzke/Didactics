@@ -9,6 +9,8 @@ import { lessonView, prose, type Lesson } from '../src/lesson';
 import type { Store } from '../src/store';
 import type { Progress } from '../src/progress';
 import { courseId, scaffold, squarePng } from '../src/scaffold';
+import { el } from '../src/dom';
+import type { TreeBranch } from '../src/tree';
 
 globalThis.IntersectionObserver ??= class { observe() {} disconnect() {} } as unknown as typeof IntersectionObserver;
 
@@ -117,18 +119,60 @@ describe('defineCourse', () => {
     expect(store.get().lessons.c).toBeUndefined();
   });
 
-  it('a lesson can be marked done from its top, which opens every part', () => {
+  it('a lesson can be marked done from its top, after a second tap, which opens every part', () => {
     const { store } = courseStore('mark-lesson');
     const root = document.createElement('div');
     const lessons = [lesson('a', 1)];
     let at = '';
     const view = defineCourseLesson(lessons, store);
     view(root, { params: { id: 'a' }, navigate: () => {}, replace: (p) => (at = p) });
-    const btn = root.querySelector('.lesson-mark-row .lesson-mark') as HTMLButtonElement;
-    expect(btn.textContent).toBe('Mark as done');
+    const btn = root.querySelector('.lesson-meta .lesson-mark') as HTMLButtonElement;
+    expect(btn.textContent).toBe('Mark done');
     btn.click();
+    // It asks first, and Cancel puts the line back as it was.
+    expect(store.get().lessons.a?.done).toBeUndefined();
+    (root.querySelector('.lesson-mark-no') as HTMLButtonElement).click();
+    expect(root.querySelector('.lesson-meta .lesson-mark')!.textContent).toBe('Mark done');
+    (root.querySelector('.lesson-meta .lesson-mark') as HTMLButtonElement).click();
+    (root.querySelector('.lesson-mark-yes') as HTMLButtonElement).click();
     expect(store.get().lessons.a?.done).toBe(true);
     expect(at).toBe('/lesson/a');
+  });
+});
+
+describe('the top of a lesson', () => {
+  it('puts the course, the place and the title on a band, with the time it takes and no legend', () => {
+    const { store } = courseStore('band');
+    const root = document.createElement('div');
+    const icon = el('img', { src: 'icons/icon.svg', alt: '' });
+    const withNote = { ...lesson('a', 1), footnotes: { t: { kind: 'technical' as const, title: 'Term', text: 'A word.' } } };
+    withNote.parts = [{ ...withNote.parts[0], blocks: [{ type: 'text', text: 'Hi[^t].' }, withNote.parts[0].blocks[1]] }];
+    lessonView({ lessons: [withNote], figures: { push }, store, prose: (t, n) => prose(t, {}, n), course: 'Levers', mark: icon })(
+      root, { params: { id: 'a' }, navigate: () => {}, replace: () => {} });
+    const band = root.querySelector('.article-intro .lesson-band')!;
+    expect(band.querySelector('.eyebrow')!.textContent).toBe('Levers · Lesson 1 of 1');
+    expect(band.querySelector('h1')!.textContent).toBe('Lesson about a');
+    // The icon is a copy, so the wordmark keeps its own.
+    expect(band.querySelector('.lesson-band-mark img')).not.toBe(icon);
+    expect(band.classList.contains('branch-band')).toBe(false);
+    expect(root.querySelector('.lesson-meta-text')!.textContent).toMatch(/^~\d+ min · 1 lab · 1 part$/);
+    expect(root.querySelector('.fn-legend')).toBeNull();
+  });
+
+  it('shades a branch lesson\'s band with the branch colour and names the branch with its kind', () => {
+    const { store } = courseStore('band-branch');
+    const root = document.createElement('div');
+    const lessons = [lesson('a', 1), { ...lesson('s1', 2), branch: 'seattle', code: 'S1' }];
+    const branches: TreeBranch[] = [{ id: 'seattle', title: 'Seattle', promise: '', from: 'a', color: 'var(--b-fir)', kind: 'local', prefix: 'S' }];
+    lessonView({ lessons, branches, figures: { push }, store, prose: (t) => prose(t, {}), course: 'Geology' })(
+      root, { params: { id: 's1' }, navigate: () => {}, replace: () => {} });
+    const band = root.querySelector<HTMLElement>('.lesson-band')!;
+    expect(band.classList.contains('branch-band')).toBe(true);
+    expect(band.style.getPropertyValue('--branch')).toBe('var(--b-fir)');
+    expect(band.querySelector('.eyebrow')!.textContent).toBe('Geology · Lesson S1');
+    const chip = band.querySelector('.lesson-branch')!;
+    expect(chip.textContent).toContain('Seattle');
+    expect(chip.querySelector('.branch-glyph')!.getAttribute('aria-label')).toBe('Pacific Northwest');
   });
 });
 

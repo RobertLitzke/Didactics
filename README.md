@@ -177,7 +177,7 @@ pin back before committing.
 | `gallery` | `galleryPage({ figures, lessons, save })`, every figure on one page with its lesson caption, `data-ready` once all are drawn |
 | `frozen` | Imported first on a gallery page, `?frozen` seeds `Math.random` and fakes the clock, for screenshot diffs; `freezeClock()` |
 | `release` | A course's version and stage (beta or released): `releaseSlip` for a course home (nothing once released), `releaseAbout` for Settings, `releaseProblems` to check a course.json's `release`, `BETA_TEXT`, `CourseRelease`; `defineCourse({ release })` uses both |
-| `tree` | The home page's lesson tree: `treeView`, `treeStates`, `nextLesson`, `onward`, `lessonCodes`, `treeProblems`, `TreeLesson`, `TreeBranch` |
+| `tree` | The home page's lesson tree: `treeView`, `treeStates`, `nextLesson`, `onward`, `lessonCodes`, `treeProblems`, `TreeLesson`, `TreeBranch`, and branch kinds: `BRANCH_KINDS`, `branchGlyph`, `branchKindProblems` |
 | `effort` | A lesson's estimated minutes per part and its count of labs (live figures), from its JSON: `lessonEffort`, `minutesFrom`, `effortLine` ("~14 min · 3 labs", "~6 min left"); runs in Node |
 | `effort-badge` | `effortBadge(save, lesson)`, that line as a badge on a lesson card, from where the reader left it |
 | `status` | Where the reader stands with a lesson: `lessonStatus` (`'new'`, `'started'`, `'done'`), `placeKept`, `progressLine` ("In progress: part 2 of 5"), `lessonGo(href, status)`, the Start / Continue / Again button in its own colour and mark, `markToggle` (Mark done / Mark not done) and `doneLine` |
@@ -793,8 +793,10 @@ no space, and the note in the lesson's `footnotes` table under the same id:
 There are two kinds, coloured apart: `technical` (a term or detail the main
 text does without; `--fn-technical`, teal by default) and `digression` (a
 side trip off the main line; `--fn-digression`, rose). Markers show as small
-raised numbers counted through the lesson, and the lesson's intro gets a
-one-line legend. Technical notes also go into the glossary; add
+raised numbers counted through the lesson, and each note's popup names its
+kind ("Technical note", "Side trip"). `footnoteLegend` still makes a
+one-line key for a page that wants one; the lesson's top no longer carries
+it. Technical notes also go into the glossary; add
 `"glossary": false` to keep one out, `"glossary": true` to put a digression
 in, or a string to list it under another term. On a screen 1180px or wider
 (`SIDE_NOTES_FROM`), a lesson shows every note in the right-hand margin
@@ -1030,17 +1032,37 @@ everything before it passed. The app draws each lesson's card from the
 `wanting` (unmet `betterAfter`) lessons; `missing` leaves out the trunk lesson
 just before, which the trunk's order already says).
 
-A branch's `color` (any CSS colour, usually one of the course's tokens) draws
-its pill, rail and title, and also its done lessons: the dot, the card's left
-edge and the Again button take the colour with a fifth white mixed in, so the
-darker ones still read on the card. A branch with no `color` keeps the trunk's
-teal (or the course's `--go-done`).
+A branch's `color` (any CSS colour) draws its pill, rail and title, and also
+its done lessons: the dot, the card's left edge and the Again button take the
+colour with a fifth white mixed in, so the darker ones still read on the card.
+A branch with no `color` keeps the trunk's teal (or the course's `--go-done`).
+
+Give each branch a `kind` as well, so a colour means the same sort of branch
+in every course. `BRANCH_KINDS` lists the four, each with a glyph drawn
+before the branch's title on its pill and on its lessons' band, and the
+shades of kit.css it takes its `color` from:
+
+| `kind` | What it is | Glyph | `color` from |
+| --- | --- | --- | --- |
+| `local` | The Pacific Northwest: places the reader can visit | pin | `--b-sound`, `--b-fir`, `--b-moss`, `--b-lichen` |
+| `people` | People and places: history, society, other cultures | two people | `--b-madder`, `--b-plum`, `--b-clay` |
+| `hands-on` | Doing it: fieldwork, tools, the studio, keying | hand | `--b-violet` |
+| `further` | Going further than the trunk | arrow | `--b-gold`, `--b-ember`, `--b-ice`, `--b-moon`, `--b-sky`, `--b-sand` |
+
+```ts
+{ id: 'seattle', title: 'Seattle', promise: 'A fault under downtown', from: 'faults', kind: 'local', color: 'var(--b-fir)', prefix: 'S' }
+```
+
+`branchKindProblems(branches)` reports a branch whose colour is not one of
+its kind's shades, for a course's content test. Two branches of a kind in
+one course take different shades.
 
 Beside the go button, `markToggle(save, id, store.update, redraw)` gives the
 small Mark done / Mark not done button (`markDone` and `markNotDone` in
 `progress`), and `doneLine(rec)` the line under a done card: its check score,
 or "Done" for one marked done with no check taken. A lesson can be marked done
-from its own top as well, and each part's Continue offers "or mark the whole
+from its own top as well (a small Mark done at the end of the line under the
+lede, which asks once before it acts), and each part's Continue offers "or mark the whole
 lesson done" while it waits for the part's tasks. `courseHome` and
 `lessonView` do all of this by themselves.
 
@@ -1141,6 +1163,14 @@ is a full example.
 
 Fonts are inlined into the one-file build, so name few, and Latin-only
 subsets keep the page small.
+
+The top of a lesson is a band in `--bg` with the course's own colours in
+every look (like a figure), holding the eyebrow ("Geology · Lesson 4 of 20"),
+the title in `--title` and, faint in its corner, the course's icon:
+`defineCourse` passes its `title` and `mark` to `lessonView` as `course` and
+`mark`. A branch's lesson shades the band with the branch's `color` and puts
+the branch's name and glyph on a chip. Under the band come the lede and one
+line: the lesson's effort, its number of parts and a small Mark done.
 
 ### Reading: text size and look
 

@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.41.0 (2026-11-28)
+
+- A new top for every lesson: a band in the course's colour, rounded at the
+  bottom, with the eyebrow (now naming the course, with `course` from
+  `defineCourse`'s title), the title, and the course's icon faint in the
+  corner (`mark`). It keeps the course's colours in Paper, and sits a step
+  lighter than the page at Night. The title no longer runs under the Aa
+  button.
+- A branch's lesson shades its band with the branch colour and names the
+  branch on a chip, with its kind's glyph.
+- Under the lede, one quiet line: "~19 min · 3 labs · 7 parts" and a small
+  Mark done (or Mark not done) that asks once before it acts. The Mark as
+  done button with its explanation, and the footnote legend, are gone from
+  the top; a note's popup already names its kind.
+- Branch kinds (`tree`): `kind` on `TreeBranch` (`local`, `people`,
+  `hands-on`, `further`), `BRANCH_KINDS`, `branchGlyph`,
+  `branchKindProblems`, and the shades `--b-sound` … `--b-sand` in kit.css.
+  The kind's glyph shows on the branch's pill and leaf title.
+- Night keeps a course's hue on its dark surfaces but caps their colour
+  (oklch chroma 0.05 to 0.06, where the browser supports relative colours),
+  so a saturated course colour no longer makes a red or purple night page.
+
 ## 0.40.1 (2026-11-27)
 
 - Docs only: a lesson's summary is now three or four takeaways (two to

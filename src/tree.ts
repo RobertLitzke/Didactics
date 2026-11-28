@@ -12,7 +12,7 @@
 // with everything before it passed. The app draws each lesson's card; this
 // draws the tree around them.
 
-import { el, type Child } from './dom';
+import { el, svg, type Child } from './dom';
 import { passed, type Progress } from './progress';
 import { lessonStatus, type StatusLesson } from './status';
 
@@ -39,8 +39,13 @@ export interface TreeBranch {
   promise: string;
   /** The trunk lesson it forks after. */
   from: string;
-  /** A CSS colour for the pill and its rail. */
+  /**
+   * A CSS colour for the pill and its rail. With a `kind`, one of that kind's
+   * shades from kit.css (BRANCH_KINDS lists them), such as var(--b-fir).
+   */
   color?: string;
+  /** What sort of branch it is, the same in every course: shown by a glyph and by its family of colours. */
+  kind?: BranchKind;
   /** One lesson hung off the trunk, with no pill. */
   leaf?: boolean;
   /**
@@ -49,6 +54,59 @@ export interface TreeBranch {
    * trunk's next ones. Left out, they keep their `n`.
    */
   prefix?: string;
+}
+
+/** The sorts of branch, shared by every course. */
+export type BranchKind = 'local' | 'people' | 'hands-on' | 'further';
+
+/**
+ * Each kind of branch: its name, a glyph drawn in a 12-unit square, and the
+ * shades (kit.css tokens --b-<shade>) its branches take their colour from, so
+ * a colour family means the same kind of branch in every course.
+ */
+export const BRANCH_KINDS: Readonly<Record<BranchKind, { label: string; glyph: string; shades: readonly string[] }>> = {
+  local: {
+    label: 'Pacific Northwest',
+    glyph: 'M6 .5a4 4 0 0 0-4 4c0 3 4 7 4 7s4-4 4-7a4 4 0 0 0-4-4zm0 5.6a1.6 1.6 0 1 1 0-3.2 1.6 1.6 0 0 1 0 3.2z',
+    shades: ['sound', 'fir', 'moss', 'lichen'],
+  },
+  people: {
+    label: 'People and places',
+    glyph: 'M4 1.4a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM8.6 2.6a1.6 1.6 0 1 1 0 3.2 1.6 1.6 0 0 1 0-3.2zM.6 11c0-2.4 1.5-4.2 3.4-4.2S7.4 8.6 7.4 11zM7.6 11c0-1.4-.4-2.6-1-3.4.6-.5 1.3-.8 2-.8 1.6 0 2.8 1.6 2.8 4.2z',
+    shades: ['madder', 'plum', 'clay'],
+  },
+  'hands-on': {
+    label: 'Hands-on',
+    glyph: 'M2 6.5V3a.9.9 0 0 1 1.8 0v2.4V1.6a.9.9 0 0 1 1.8 0v3.6V1.2a.9.9 0 0 1 1.8 0v4V2.2a.9.9 0 0 1 1.8 0v5.4c1-.9 1.8-1.4 2.4-.8.5.5-.6 1.6-1.6 2.8C8.8 11 7.6 11.6 6 11.6c-2.4 0-4-1.6-4-4z',
+    shades: ['violet'],
+  },
+  further: {
+    label: 'Further',
+    glyph: 'M1 6h7.2L5.4 3.2l1.1-1.1 4.7 4.7-4.7 4.7-1.1-1.1 2.8-2.8H1z',
+    shades: ['gold', 'ember', 'ice', 'moon', 'sky', 'sand'],
+  },
+};
+
+/** A branch kind's glyph, in the text's colour and named for screen readers, or nothing for a branch with no kind. */
+export function branchGlyph(kind: BranchKind | undefined): SVGElement | null {
+  const k = kind && BRANCH_KINDS[kind];
+  if (!k) return null;
+  const title = svg('title');
+  title.textContent = k.label;
+  return svg('svg', { class: 'branch-glyph', viewBox: '0 0 12 12', role: 'img', 'aria-label': k.label }, title, svg('path', { d: k.glyph }));
+}
+
+/** Problems with the branches' kinds and colours, for a course's content test. */
+export function branchKindProblems(branches: readonly TreeBranch[]): string[] {
+  const out: string[] = [];
+  for (const b of branches) {
+    if (!b.kind) continue;
+    const k = BRANCH_KINDS[b.kind];
+    if (!k) { out.push(`branch ${b.id}: unknown kind "${String(b.kind)}"`); continue; }
+    const shade = /^var\(--b-([a-z]+)\)$/.exec(b.color ?? '')?.[1];
+    if (!shade || !k.shades.includes(shade)) out.push(`branch ${b.id}: a ${b.kind} branch takes one of ${k.shades.map((s) => `var(--b-${s})`).join(', ')}, not ${b.color ?? 'no colour'}`);
+  }
+  return out;
 }
 
 /** Each lesson's name in the tree, by id: its `n` on the trunk, its branch's prefix and place on a branch that has one. */
@@ -229,7 +287,7 @@ export function treeView<L extends TreeLesson>(o: TreeOptions<L>): HTMLElement {
         writeOpen(o.remember, open);
       },
     },
-      el('span.tree-pill-title', {}, b.title),
+      el('span.tree-pill-title', {}, branchGlyph(b.kind), b.title),
       el('span.tree-pill-count', {}, `${done}/${lessons.length}`),
       el('span.tree-pill-promise', {}, b.promise),
     );
@@ -237,7 +295,7 @@ export function treeView<L extends TreeLesson>(o: TreeOptions<L>): HTMLElement {
   };
 
   const leaf = (b: TreeBranch) => el('li.tree-fork.tree-leaf', forkAttrs(b, 'tree-fork tree-leaf'),
-    el('p.tree-leaf-title', {}, b.title),
+    el('p.tree-leaf-title', {}, branchGlyph(b.kind), b.title),
     el('ol.tree-rail', {}, inBranch(b).map(nodeEl)),
   );
 

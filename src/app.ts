@@ -329,6 +329,8 @@ export function defineCourse<L extends Lesson, S extends Progress = Progress, C 
       path: `${lessonPath}/:id`,
       fullScreen: true,
       view: lessonView({
+        course: o.title,
+        mark: o.mark,
         ...o.lesson,
         lessons: o.lessons,
         branches: o.branches,

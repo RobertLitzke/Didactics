@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { el } from '../src/dom';
 import { emptyProgress, finishLesson, markDone, markNotDone, skipLesson, type Progress } from '../src/progress';
-import { lessonCodes, nextLesson, onward, treeProblems, treeStates, treeView, type TreeBranch, type TreeLesson } from '../src/tree';
+import { BRANCH_KINDS, branchKindProblems, lessonCodes, nextLesson, onward, treeProblems, treeStates, treeView, type TreeBranch, type TreeLesson } from '../src/tree';
 
 const LESSONS: TreeLesson[] = [
   { id: 'a', n: 1 },
@@ -122,3 +122,21 @@ describe('lesson tree', () => {
     expect(go('nope')).toEqual({ next: undefined, branches: [] });
   });
 });
+
+describe('branch kinds', () => {
+  it('takes a colour from its own family, and draws its glyph on the pill', () => {
+    const ok: TreeBranch[] = [
+      { id: 'w', title: 'Whidbey', promise: '', from: 'a', kind: 'local', color: 'var(--b-sound)' },
+      { id: 'p', title: 'People', promise: '', from: 'a', kind: 'people', color: 'var(--b-madder)' },
+      { id: 'o', title: 'Old style', promise: '', from: 'a', color: 'var(--teal)' },
+    ];
+    expect(branchKindProblems(ok)).toEqual([]);
+    expect(branchKindProblems([{ id: 'w', title: '', promise: '', from: 'a', kind: 'local', color: 'var(--b-gold)' }])).toHaveLength(1);
+    expect(branchKindProblems([{ id: 'w', title: '', promise: '', from: 'a', kind: 'local' }])).toHaveLength(1);
+    for (const k of Object.values(BRANCH_KINDS)) expect(k.shades.length).toBeGreaterThan(0);
+    const lessons: TreeLesson[] = [{ id: 'a', n: 1 }, { id: 'w1', n: 2, branch: 'w' }];
+    const tree = treeView({ lessons, branches: [ok[0]], save: emptyProgress(), card: () => el('span') });
+    expect(tree.querySelector('.tree-pill-title .branch-glyph')!.getAttribute('aria-label')).toBe('Pacific Northwest');
+  });
+});
+

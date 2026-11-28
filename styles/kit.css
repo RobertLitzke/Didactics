@@ -10,6 +10,14 @@
 @import './reading.css';
 
 :root {
+  /* Branch colours by kind (tree.ts BRANCH_KINDS), the same in every course:
+     greens for the Pacific Northwest, madder, plum and clay for people and
+     places, violet for hands-on, golds and blues for going further. Each is
+     at least 3.8:1 on the darkest course pages. */
+  --b-sound: #3fa596; --b-fir: #4f9a62; --b-moss: #8fac45; --b-lichen: #a2c07e;
+  --b-madder: #d0607a; --b-plum: #b06aa8; --b-clay: #d27a54;
+  --b-violet: #9a80e0;
+  --b-gold: #e0aa45; --b-ember: #e08a45; --b-ice: #86b9de; --b-moon: #a8afd2; --b-sky: #6aa0e8; --b-sand: #c8a878;
   --bg: #1b172f;
   --bg-2: #2e2c53;
   --panel: #f6e7c8;
@@ -251,8 +259,10 @@ main { display: block; }
 .lesson { max-width: 720px; margin: 0 auto; min-height: 100dvh; }
 /* Without a picture on top, the paper's rounded edge starts below the status bar. */
 .lesson.no-hero { padding-top: calc(18px + env(safe-area-inset-top)); }
-/* …and its first line moves over for the round back button beside it. */
-.lesson.no-hero .article-intro > .eyebrow:first-child { padding-left: 42px; }
+/* With the band on top, the band itself starts at the top of the screen. */
+.lesson.no-hero.banded { padding-top: 0; }
+.lesson.no-hero.banded .paper { margin-top: 0; border-radius: 0; padding-top: 0; }
+.lesson.banded:not(.no-hero) .paper { padding-top: 0; }
 /* The bar floats over the page rather than taking room in it: it is tucked
    up out of sight, all but the progress line, until the lesson's big title
    has scrolled away (lesson.ts). */
@@ -428,10 +438,37 @@ main { display: block; }
 /* A plain text button, such as the gate's "or mark the whole lesson done". */
 .link-button { background: none; border: 0; padding: 4px 2px; font: inherit; color: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .gate-mark { display: block; margin: 10px auto 0; font-size: 0.85rem; color: var(--ink-soft); }
-/* Under a lesson's lede: Mark as done (or not done), with a line on why. */
-.lesson-mark-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 12px 0 4px; }
-.lesson-mark-row p { margin: 0; flex: 1 1 14em; font-size: 0.85rem; color: var(--ink-soft); }
-.lesson-mark-row .btn-ghost { color: var(--ink); box-shadow: inset 0 0 0 2px var(--ink-soft); }
+/* The top of a lesson: a band in the course's colour, rounded at the bottom,
+   with the course's icon faint in its corner, the eyebrow (clear of the
+   round back button) and the big title. A branch's lesson shades the band
+   with the branch's colour and names the branch on a chip with its glyph. */
+.lesson-band {
+  position: relative; overflow: hidden; isolation: isolate;
+  margin: 0 -16px 16px; padding: calc(18px + env(safe-area-inset-top)) 16px 22px;
+  background: var(--bg); color: var(--text); border-radius: 0 0 22px 22px;
+}
+.lesson.banded:not(.no-hero) .lesson-band { padding-top: 18px; border-radius: 22px; }
+.lesson-band.branch-band { background: color-mix(in oklab, var(--branch) 34%, var(--bg)); }
+.lesson-band-mark { position: absolute; z-index: -1; right: -26px; bottom: -30px; width: 150px; height: 150px; opacity: 0.22; transform: rotate(-10deg); pointer-events: none; }
+.lesson-band-mark > * { display: block; width: 100%; height: 100%; border-radius: 30px; }
+.article-intro .lesson-band .eyebrow { color: color-mix(in srgb, var(--text) 72%, transparent); margin: 10px 0 0; padding: 0 44px 0 50px; font-size: 0.7rem; }
+.article-intro .lesson-band h1 {
+  color: var(--title); -webkit-text-stroke: 0.05em rgba(0, 0, 0, 0.5); text-shadow: 0.06em 0.08em 0 rgba(0, 0, 0, 0.6);
+  font-size: 1.75rem; margin: 18px 30px 4px 0; transform: skewX(-9deg) rotate(-2.5deg);
+}
+.lesson-branch {
+  display: inline-flex; align-items: center; gap: 6px; margin: 14px 0 0; padding: 3px 12px 3px 8px; border-radius: 999px;
+  background: color-mix(in oklab, var(--branch) 85%, #fff); color: #1d1a18;
+  font: 700 0.72rem/1.5 var(--font); letter-spacing: 0.08em; text-transform: uppercase;
+}
+.branch-glyph { width: 0.95em; height: 0.95em; flex: none; fill: currentColor; vertical-align: -0.08em; }
+.tree-pill-title .branch-glyph, .tree-leaf-title .branch-glyph { margin-right: 0.35em; }
+/* Under the lede, one quiet line: the time it takes and a small Mark done. */
+.lesson-meta { display: flex; align-items: center; gap: 6px 12px; flex-wrap: wrap; margin: 4px 0 6px; font-size: 0.84rem; color: var(--ink-soft); }
+.lesson-meta-text { flex: 1 1 12em; }
+.lesson-meta .lesson-mark { margin-left: auto; color: var(--ink-soft); font-size: 0.84rem; font-weight: 600; }
+.lesson-mark-ask { display: flex; align-items: center; gap: 12px; margin-left: auto; }
+.lesson-mark-ask .lesson-mark-no { color: var(--ink-soft); font-size: 0.84rem; }
 
 .actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; flex-wrap: wrap; }
 .count { font: 500 0.8rem/1 var(--display); letter-spacing: 0.1em; color: var(--ink-soft); }
@@ -1334,11 +1371,28 @@ body.sheet-up { overflow: hidden; }
   --on-sun: var(--c-ink);
   --tree-line: color-mix(in srgb, var(--c-muted) 32%, transparent);
 }
+/* A saturated course colour (terracotta, oxblood) would make a red night
+   page: where the browser can, the dark surfaces keep their hue but at most
+   a little colour. */
+@supports (color: oklch(from red l c h)) {
+  [data-look="night"] body {
+    --bg: oklch(from color-mix(in oklab, var(--c-bg) 58%, #000) l min(c, 0.05) h);
+    --bg-2: oklch(from color-mix(in oklab, var(--c-bg-2) 78%, #000) l min(c, 0.06) h);
+    --paper: oklch(from color-mix(in oklab, var(--c-bg) 86%, #000) l min(c, 0.05) h);
+    --panel: oklch(from color-mix(in oklab, var(--c-bg-2) 70%, #000) l min(c, 0.05) h);
+    --panel-2: oklch(from color-mix(in oklab, var(--c-bg-2) 92%, #000) l min(c, 0.06) h);
+  }
+}
 [data-look="night"] .tree { --tree-line: color-mix(in srgb, var(--c-muted) 32%, transparent); }
 :where([data-look="night"]) .is-done > .tree-dot { background: color-mix(in oklab, var(--c-teal) 70%, #fff); color: var(--c-ink); }
 /* The summary card stays the course's dark ink, a step up from the paper. */
 [data-look="night"] .summary { --ink: var(--c-ink); --panel: var(--c-panel); --sun: var(--c-sun); box-shadow: 0 0 0 1px color-mix(in srgb, var(--c-muted) 25%, transparent); }
 [data-look="night"] .article-intro h1 { -webkit-text-stroke: 0; text-shadow: 0.06em 0.07em 0 #000; }
+/* The band a step lighter than the night page, with a hairline under it. */
+[data-look="night"] .lesson-band { background: color-mix(in oklab, var(--c-bg) 90%, #fff); box-shadow: 0 1px 0 color-mix(in srgb, var(--c-muted) 30%, transparent); }
+/* The round back and Aa buttons sit on the band, in any look. */
+.lesson.banded .back-float, .lesson.banded .reading-float summary { background: rgba(0, 0, 0, 0.28); color: var(--c-text, #fff); }
+[data-look="night"] .lesson-band.branch-band { background: color-mix(in oklab, color-mix(in oklab, var(--branch) 34%, var(--c-bg)) 90%, #fff); }
 [data-look="night"] .btn-ghost:hover { background: rgba(255, 255, 255, 0.08); }
 [data-look="night"] .fn-close:hover { background: rgba(255, 255, 255, 0.08); }
 [data-look="night"] .fig-verdict { color: var(--ink); }
@@ -1351,7 +1405,7 @@ body.sheet-up { overflow: hidden; }
    them, often with colours of their own, and a colour means the same thing
    everywhere. So do the pictures at the head of a course and a lesson. At night the figure's card is the course's paper, dimmed. */
 [data-look] .fig, [data-look] .fig-card, [data-look] .ref-section .fig,
-[data-look] :is(.course-hero, .hero, .article-hero, .poster-type, .splash) {
+[data-look] :is(.course-hero, .hero, .article-hero, .poster-type, .splash, .lesson-band) {
   --bg: var(--c-bg); --bg-2: var(--c-bg-2); --text: var(--c-text); --muted: var(--c-muted); --title: var(--c-title);
   --panel: var(--c-panel); --panel-2: var(--c-panel-2); --paper: var(--c-paper); --ink: var(--c-ink); --ink-soft: var(--c-ink-soft);
   --sun: var(--c-sun); --sun-deep: var(--c-sun-deep); --rose: var(--c-rose); --teal: var(--c-teal); --on-sun: var(--c-ink);

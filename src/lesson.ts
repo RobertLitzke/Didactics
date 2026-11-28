@@ -25,14 +25,15 @@
 import { isDiagram, type Block, type DiagramBlock, type DiagramType } from './blocks.ts';
 import { el, type Child } from './dom';
 import { placeCaption, type AnsweredQuestion, type FigureContext, type FigureFactory } from './figure';
-import { closeFootnote, footnoteLegend, footnoteMarker, footnoteProblems, footnoteSet, sideNotes, type FootnoteSet, type Footnotes } from './footnote';
+import { closeFootnote, footnoteMarker, footnoteProblems, footnoteSet, sideNotes, type FootnoteSet, type Footnotes } from './footnote';
 import { entryLink } from './encyclopedia';
 import { finishLesson, markDone, markNotDone, type Progress } from './progress';
 import { blockKey, emptyResume, lessonSignature, resumeFor, type LessonResume } from './resume';
 import type { View } from './router';
 import type { Store } from './store';
 import { readingButton } from './reading';
-import { onward, type TreeBranch } from './tree';
+import { branchGlyph, BRANCH_KINDS, onward, type TreeBranch } from './tree';
+import { effortLine, lessonEffort } from './effort';
 
 export { BLOCK_TYPES, DIAGRAM_TYPES, isDiagram, lessonShapeProblems, type Block, type BlockType, type DiagramBlock, type DiagramType } from './blocks.ts';
 
@@ -126,6 +127,13 @@ export interface LessonViewOptions<L extends Lesson, S extends Progress> {
   hero?: (lesson: L) => Child;
   /** More under the lede, such as the names a lesson introduces. */
   intro?: (lesson: L) => Child;
+  /** The course's name, for the band at the top of each lesson ("Geology · Lesson 4 of 20"). */
+  course?: string;
+  /**
+   * The course's icon (usually its wordmark's img), drawn large and faint in
+   * the corner of the lesson's band. A node is copied for each lesson.
+   */
+  mark?: Child;
   /** Where the back arrow and the summary's button go. Default /home. */
   home?: string;
   /**
@@ -343,25 +351,55 @@ export function lessonView<L extends Lesson, S extends Progress>(o: LessonViewOp
       o.store.update((s) => (done ? markDone(s, lesson.id, new Date()) : markNotDone(s, lesson.id)));
       nav.replace(`${lessonPath}/${lesson.id}`);
     };
-    const markRow = el('div.lesson-mark-row', {},
-      el('button.btn.btn-ghost.btn-small.lesson-mark', { type: 'button', onclick: () => mark(!replay) }, replay ? 'Mark not done' : 'Mark as done'),
-      el('p.muted', {}, replay
-        ? 'To work through it again from the start.'
-        : 'Read it on another device, or know it already? Marking it done opens every part.'));
+
+    // Under the lede, one quiet line: how long it takes, and a small link to
+    // mark it done (or not done), which asks once before it does.
+    const effort = lessonEffort(lesson);
+    const parts = lesson.parts.length;
+    const metaText = el('span.lesson-meta-text', {}, `${effortLine(effort)} · ${parts} ${parts === 1 ? 'part' : 'parts'}`);
+    const meta = el('div.lesson-meta');
+    const showMeta = () => meta.replaceChildren(metaText,
+      el('button.link-button.lesson-mark', { type: 'button', onclick: ask }, replay ? 'Mark not done' : 'Mark done'));
+    function ask() {
+      meta.replaceChildren(
+        el('span.lesson-meta-text', {}, replay
+          ? 'Mark it not done, to work through it again from the start?'
+          : 'Mark it done? Every part opens, for a lesson read elsewhere or known already.'),
+        el('span.lesson-mark-ask', {},
+          el('button.btn.btn-small.lesson-mark-yes', { type: 'button', onclick: () => mark(!replay) }, replay ? 'Mark not done' : 'Mark done'),
+          el('button.link-button.lesson-mark-no', { type: 'button', onclick: showMeta }, 'Cancel'),
+        ),
+      );
+    }
+    showMeta();
+
+    // The top of the lesson: a band in the course's colour (a branch's lesson
+    // shades it with the branch's colour and names the branch), the course's
+    // icon faint in its corner, the eyebrow and the big title.
+    const branch = o.branches?.find((b) => b.id === (lesson as { branch?: string }).branch);
+    const place = lesson.code ? `${noun} ${lesson.code}` : `${noun} ${lesson.n} of ${of(lesson)}`;
+    const markNode = o.mark instanceof Node ? o.mark.cloneNode(true) : o.mark;
+    const band = el('div.lesson-band', {
+      className: branch?.color ? 'lesson-band branch-band' : 'lesson-band',
+      style: branch?.color ? `--branch: ${branch.color}` : '',
+    },
+      markNode ? el('span.lesson-band-mark', { 'aria-hidden': 'true' }, markNode as Child) : null,
+      el('p.eyebrow', {}, o.course ? `${o.course} · ${place}` : place),
+      posterTitle,
+      branch ? el('p.lesson-branch', { title: branch.kind ? BRANCH_KINDS[branch.kind].label : '' }, branchGlyph(branch.kind), branch.title) : null,
+    );
 
     const paper = el('div.paper', {},
       el('div.article-intro', {},
-        el('p.eyebrow', {}, lesson.code ? `${noun} ${lesson.code}` : `${noun} ${lesson.n} of ${of(lesson)}`),
-        posterTitle,
+        band,
         el('p.lede', {}, /[.!?]$/.test(lesson.teaches) ? lesson.teaches : lesson.teaches + '.'),
         o.intro?.(lesson),
-        markRow,
-        footnoteLegend(Object.values(footnotes).map((n) => n.kind)),
+        meta,
       ),
       article,
     );
     root.append(
-      el(o.hero ? 'div.lesson' : 'div.lesson.no-hero', {},
+      el(o.hero ? 'div.lesson.banded' : 'div.lesson.no-hero.banded', {},
         head,
         backFloat,
         readingFloat,
