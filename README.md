@@ -346,7 +346,7 @@ guess", and once the answer is known (`reveal: 'lock'`, the default, or
 `'done'` when the controls are there to find it) the pick turns green with a
 tick or red with a cross and the right option is ringed, with a verdict line
 under them. Give `why`, one line per option on why it is right or wrong in
-the lesson's terms, and the verdict explains the pick and, for a wrong pick,
+the lesson's terms and naming the option, and the verdict explains the pick and, for a wrong pick,
 the answer; without it a wrong guess only names the answer. Hand-built guesses use the same pieces: `choices([...])` and its
 `mark(answer, why?)`, `lockIn('Lock it in', …)`, `lock(sliders, on)`, and
 `verdict(right, text)` / `showVerdict(t, where, right, text)` for a guess put

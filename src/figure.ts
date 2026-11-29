@@ -579,6 +579,7 @@ export interface GuessFirstOptions {
   reveal?: 'lock' | 'done';
   /**
    * One line per option saying why it is right or wrong, tied to the lesson.
+   * Each line shows on its own, so it names its option in its own words.
    * The verdict shows the pick's line and, when the pick was wrong, the answer's.
    */
   why?: readonly string[];
