@@ -518,7 +518,7 @@ export function choices(options: readonly string[], onPick: (i: number) => void)
     });
     node.querySelector(':scope > .fig-verdict')?.remove();
     const said = right ? 'Your guess was right.' : `Your guess was wrong. The answer: ${options[answer]}.`;
-    const explain = why && (right ? [why[answer]] : [`${options[at]}: ${why[at]}`, `${options[answer]}: ${why[answer]}`]);
+    const explain = why && (right ? [why[answer]] : [why[at], why[answer]]);
     node.append(verdict(right, said, explain));
     return right;
   };
