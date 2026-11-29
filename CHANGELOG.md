@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.42.0 (2026-11-29)
+
+- A guess can explain itself: `guessFirst` takes `why`, one line per option
+  on why it is right or wrong, and `Choices.mark(answer, why)` shows the
+  pick's line under the verdict and, for a wrong pick, the answer's line
+  too. `verdict(right, text, why)` takes the same lines.
+
 ## 0.41.1 (2026-11-28)
 
 - The end of a part is tighter: once its tasks are done, the line above

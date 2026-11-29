@@ -479,9 +479,11 @@ export interface Choices {
   /**
    * Say which option was right: the pick turns green with a tick or red with
    * a cross, the right one is ringed when the pick was not it, and a verdict
-   * line says so under them. Returns whether the pick was right. Freezes them.
+   * line says so under them. With `why` (one line per option, saying why that
+   * option is right or wrong), the verdict also explains the pick and, when it
+   * was wrong, the answer. Returns whether the pick was right. Freezes them.
    */
-  mark: (answer: number) => boolean;
+  mark: (answer: number, why?: readonly string[]) => boolean;
 }
 
 /** A row of options for a guess, one of which can be picked. */
@@ -503,7 +505,7 @@ export function choices(options: readonly string[], onPick: (i: number) => void)
     });
   };
   let marked: { at: number; answer: number } | undefined;
-  const mark = (answer: number) => {
+  const mark = (answer: number, why?: readonly string[]) => {
     const right = at === answer;
     // Marked the same already: a figure may mark on every redraw.
     if (marked?.at === at && marked.answer === answer) return right;
@@ -515,7 +517,9 @@ export function choices(options: readonly string[], onPick: (i: number) => void)
       c.classList.toggle('answer', k === answer && !right);
     });
     node.querySelector(':scope > .fig-verdict')?.remove();
-    node.append(verdict(right, right ? 'Your guess was right.' : `Your guess was wrong. The answer: ${options[answer]}.`));
+    const said = right ? 'Your guess was right.' : `Your guess was wrong. The answer: ${options[answer]}.`;
+    const explain = why && (right ? [why[answer]] : [`${options[at]}: ${why[at]}`, `${options[answer]}: ${why[answer]}`]);
+    node.append(verdict(right, said, explain));
     return right;
   };
   return { node, picked: () => at, freeze, pick, mark };
@@ -523,12 +527,14 @@ export function choices(options: readonly string[], onPick: (i: number) => void)
 
 /**
  * A guess's verdict, plain to see: a green tick or a red cross, and words.
+ * `why` adds plain lines under the words, explaining the verdict.
  * For a guess put on the drawing (see placeable), set it in the controls.
  */
-export function verdict(right: boolean, text?: string): HTMLElement {
+export function verdict(right: boolean, text?: string, why?: readonly string[]): HTMLElement {
   return el(`p.fig-verdict.${right ? 'right' : 'wrong'}`, { role: 'status' },
     el('span.fig-verdict-mark', { 'aria-hidden': 'true' }, right ? '✓' : '✗'),
-    el('span', {}, text ?? (right ? 'Your guess was right.' : 'Your guess was wrong.')));
+    el('span', {}, text ?? (right ? 'Your guess was right.' : 'Your guess was wrong.'),
+      (why ?? []).filter(Boolean).map((w) => el('span.fig-verdict-why', {}, w))));
 }
 
 /** Pass a verdict on when the figure is a flash card; returns `right`. Use it as `tellCard(t, pick.mark(answer))`, so the marking happens either way. */
@@ -571,6 +577,11 @@ export interface GuessFirstOptions {
    * answer. A flash card always shows it as the guess is locked in.
    */
   reveal?: 'lock' | 'done';
+  /**
+   * One line per option saying why it is right or wrong, tied to the lesson.
+   * The verdict shows the pick's line and, when the pick was wrong, the answer's.
+   */
+  why?: readonly string[];
   /** Runs once the guess is in, with the option picked. */
   after: (guess: number) => void;
   /** The lock-in button's words. Default "Lock it in". */
@@ -592,7 +603,7 @@ export function guessFirst(t: Task, f: { controls: HTMLElement; readout: HTMLEle
   const reveal = () => {
     const a = answerOf();
     if (a === undefined) return;
-    const right = pick.mark(a);
+    const right = pick.mark(a, o.why);
     t.card?.verdict(right);
   };
   const go = lockIn(o.lockText ?? 'Lock it in', () => {

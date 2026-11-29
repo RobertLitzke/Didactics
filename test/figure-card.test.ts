@@ -49,6 +49,18 @@ describe('marking a guess', () => {
     expect(c.node.querySelector('.fig-verdict.right')).not.toBeNull();
   });
 
+  it('explains a wrong pick and the answer with why', () => {
+    const c = choices(['a', 'b'], () => {});
+    c.pick(0);
+    expect(c.mark(1, ['a is too small.', 'b fits.'])).toBe(false);
+    const lines = [...c.node.querySelectorAll('.fig-verdict-why')].map((x) => x.textContent);
+    expect(lines).toEqual(['a: a is too small.', 'b: b fits.']);
+    const d = choices(['a', 'b'], () => {});
+    d.pick(1);
+    d.mark(1, ['a is too small.', 'b fits.']);
+    expect([...d.node.querySelectorAll('.fig-verdict-why')].map((x) => x.textContent)).toEqual(['b fits.']);
+  });
+
   it('marks a guessFirst guess as it is locked in, or when the task is done', async () => {
     for (const reveal of ['lock', 'done'] as const) {
       const ctx = testContext(emptyProgress('metric'));
