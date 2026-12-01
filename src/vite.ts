@@ -85,18 +85,20 @@ export const ENCYCLOPEDIA_MODULE = 'virtual:didactics/encyclopedia';
 /**
  * The encyclopedia's data (encyclopedia.ts EncyclopediaData): every JSON file
  * in `dir`, by path "encyclopedia/<name>.json", and every course in a folder
- * of `courses` that has a course.json: its title, icon and lessons' titles.
+ * of `courses` that has a course.json: its title, icon, save key and lessons'
+ * titles. With `bridges`, a JSON file holding the site's bridges (an array, or
+ * an object whose `bridges` is one, such as a catalog's map), those too.
  */
-export function readEncyclopedia(dir: string, courses: string): { files: Record<string, unknown>; courses: Record<string, { title: string; subtitle?: string; summary?: string; icon?: string; lessonPath?: string; lessons: Record<string, string> }> } {
+export function readEncyclopedia(dir: string, courses: string, bridges?: string): { files: Record<string, unknown>; courses: Record<string, { title: string; subtitle?: string; summary?: string; icon?: string; lessonPath?: string; save?: string; lessons: Record<string, string> }>; bridges?: unknown[] } {
   const files: Record<string, unknown> = {};
   if (existsSync(dir)) {
     for (const f of readdirSync(dir).filter((n) => n.endsWith('.json')).sort()) files[`encyclopedia/${f}`] = JSON.parse(readFileSync(join(dir, f), 'utf8'));
   }
-  const out: Record<string, { title: string; subtitle?: string; summary?: string; icon?: string; lessonPath?: string; lessons: Record<string, string> }> = {};
+  const out: Record<string, { title: string; subtitle?: string; summary?: string; icon?: string; lessonPath?: string; save?: string; lessons: Record<string, string> }> = {};
   for (const folder of readdirSync(courses).sort()) {
     const meta = join(courses, folder, 'course.json');
     if (!existsSync(meta)) continue;
-    const c = JSON.parse(readFileSync(meta, 'utf8')) as { title: string; subtitle?: string; summary?: string; icon?: string; lessons?: string; lessonPath?: string };
+    const c = JSON.parse(readFileSync(meta, 'utf8')) as { title: string; subtitle?: string; summary?: string; icon?: string; lessons?: string; lessonPath?: string; save?: string };
     const lessons: Record<string, string> = {};
     const ldir = c.lessons ? join(courses, folder, c.lessons) : '';
     if (ldir && existsSync(ldir)) {
@@ -105,13 +107,16 @@ export function readEncyclopedia(dir: string, courses: string): { files: Record<
         if (l.id && l.title) lessons[l.id] = l.title;
       }
     }
-    out[folder] = { title: c.title, ...(c.subtitle ? { subtitle: c.subtitle } : {}), ...(c.summary ? { summary: c.summary } : {}), icon: c.icon?.replace(/^public\//, ''), ...(c.lessonPath ? { lessonPath: c.lessonPath } : {}), lessons };
+    out[folder] = { title: c.title, ...(c.subtitle ? { subtitle: c.subtitle } : {}), ...(c.summary ? { summary: c.summary } : {}), icon: c.icon?.replace(/^public\//, ''), ...(c.lessonPath ? { lessonPath: c.lessonPath } : {}), ...(c.save ? { save: c.save } : {}), lessons };
   }
-  return { files, courses: out };
+  if (!bridges) return { files, courses: out };
+  const raw: unknown = JSON.parse(readFileSync(bridges, 'utf8'));
+  const list = Array.isArray(raw) ? raw : (raw as { bridges?: unknown[] }).bridges ?? [];
+  return { files, courses: out, bridges: list };
 }
 
-/** Serves ENCYCLOPEDIA_MODULE from readEncyclopedia(`dir`, `courses`), both relative to `root`. */
-export function encyclopediaModule(root: string, dir: string, courses: string): Plugin {
+/** Serves ENCYCLOPEDIA_MODULE from readEncyclopedia(`dir`, `courses`, `bridges`), all relative to `root`. */
+export function encyclopediaModule(root: string, dir: string, courses: string, bridges?: string): Plugin {
   const id = `\0${ENCYCLOPEDIA_MODULE}`;
   return {
     name: 'didactics-encyclopedia',
@@ -119,8 +124,10 @@ export function encyclopediaModule(root: string, dir: string, courses: string): 
     load(source) {
       if (source !== id) return null;
       const d = resolve(root, dir);
-      const data = readEncyclopedia(d, resolve(root, courses));
+      const b = bridges ? resolve(root, bridges) : undefined;
+      const data = readEncyclopedia(d, resolve(root, courses), b);
       for (const f of Object.keys(data.files)) this.addWatchFile(join(d, f.slice('encyclopedia/'.length)));
+      if (b) this.addWatchFile(b);
       return `export default ${JSON.stringify(data)};`;
     },
   };
@@ -289,8 +296,10 @@ export interface LessonAppOptions {
    * The site's encyclopedia, served as ENCYCLOPEDIA_MODULE: `dir`, the folder
    * of its files, and `courses`, the folder holding every course's folder,
    * both relative to `root` (in a site of courses, "../../encyclopedia" and "..").
+   * `bridges`, a JSON file of the site's bridges between courses (bridges.ts),
+   * puts each bridge in the trees of the two courses it joins.
    */
-  encyclopedia?: { dir: string; courses: string };
+  encyclopedia?: { dir: string; courses: string; bridges?: string };
 }
 
 /** An icon in the web app manifest, with `src` relative to the built page. */
@@ -317,7 +326,7 @@ export function lessonApp(o: LessonAppOptions): UserConfig {
     plugins: [
       viteSingleFile(),
       o.codeText === false ? null : codeTextModule(o.root, o.codeText ?? ['src']),
-      o.encyclopedia ? encyclopediaModule(o.root, o.encyclopedia.dir, o.encyclopedia.courses) : null,
+      o.encyclopedia ? encyclopediaModule(o.root, o.encyclopedia.dir, o.encyclopedia.courses, o.encyclopedia.bridges) : null,
       inlineFavicon(o.root),
       readingBoot(),
       oneFileCopy(o.root, o.oneFile),

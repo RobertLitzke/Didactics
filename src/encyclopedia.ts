@@ -32,6 +32,7 @@ import { el, type Child } from './dom';
 import { closeFootnote, footnoteMore, openPopover } from './footnote';
 import { glossaryMore, sortKey, type GlossaryEntry } from './glossary';
 import type { View } from './router';
+import type { SiteBridge } from './bridges';
 
 /** A "term" is one of a course's own glossary terms, made into an entry at run time (termEntries); files never hold one. */
 export type EntryKind = 'idea' | 'person' | 'place' | 'thing' | 'course' | 'term';
@@ -106,12 +107,16 @@ export interface EncyclopediaCourse {
   lessonPath?: string;
   /** Its lessons' titles, by id. */
   lessons: Record<string, string>;
+  /** Its save's localStorage key (course.json "save"), for a bridge's hint of how far the reader got there. */
+  save?: string;
 }
 
 /** What the build hands every course: each course's file, by path ("encyclopedia/geology.json"), and the courses. */
 export interface EncyclopediaData {
   files: Record<string, EntryFile>;
   courses: Record<string, EncyclopediaCourse>;
+  /** The site's bridges between courses (bridges.ts), when the build was given them. */
+  bridges?: readonly SiteBridge[];
 }
 
 /** The course a file is for: its name without folder or .json. */

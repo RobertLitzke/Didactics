@@ -20,7 +20,7 @@ import { glossaryFromLessons, glossaryView, mergeGlossary, type GlossaryEntry } 
 import { lessonView, type Lesson, type LessonViewOptions } from './lesson';
 import { offlineFiles, retireWhenSaved } from './offline';
 import { creditsView, type CreditsViewOptions, type Photo } from './photos';
-import { emptyProgress, migrateProgress, type Progress, type Units } from './progress';
+import { emptyProgress, migrateProgress, passed, type Progress, type Units } from './progress';
 import type { Card } from './quiz';
 import { recordAnswer } from './review';
 import { releaseAbout, releaseSlip, type CourseRelease } from './release';
@@ -34,6 +34,7 @@ import { createStore, type Store } from './store';
 import { keepPlace } from './place';
 import { effortBadge } from './effort-badge';
 import { doneLine, lessonGo, lessonStatus, markToggle, progressLine } from './status';
+import { bridgeForks, type BridgeSite } from './bridges';
 import { nextLesson, treeView, type TreeBranch, type TreeNode } from './tree';
 import type { UpdateBannerText, UpdateCheck } from './update';
 
@@ -262,11 +263,22 @@ export function courseHome<L extends Lesson, S extends Progress>(o: {
   lessonPath?: string;
   remember?: string;
   noun?: string;
+  /** The site's bridges that join this course (bridges.ts), drawn as forks in the tree: `site` is usually the encyclopedia's data. */
+  bridges?: { site: BridgeSite; course: string };
 }): View {
   const path = o.lessonPath ?? '/lesson';
   const noun = o.noun ?? 'Lesson';
+  // Each bridge forks after its trunk lesson here, or at the trunk's end if that lesson is not on the trunk.
+  const forksFor = (save: S) => o.bridges && bridgeForks({
+    site: o.bridges.site,
+    course: o.bridges.course,
+    trunk: o.lessons.filter((l) => !(l as { branch?: string }).branch),
+    passed: (id) => passed(save, id),
+    remember: o.remember ? `${o.remember}.bridges` : undefined,
+  });
   return (root, nav) => {
     const save = o.store.get();
+    const forks = forksFor(save);
     const started = (l: L) => !l.coming && lessonStatus(save, l) === 'started';
     const next = nextLesson(o.lessons, save);
     const name = (l: L) => `${noun} ${l.code ?? l.n}`;
@@ -296,7 +308,7 @@ export function courseHome<L extends Lesson, S extends Progress>(o: {
       releaseSlip(o.release),
       next ? el('a.btn.btn-big', { href: `#${path}/${next.id}` }, `${started(next) ? 'Continue' : 'Start'} ${name(next).toLowerCase()}: ${next.title}`) : null,
       el('h2', {}, `${noun}s`),
-      treeView({ lessons: o.lessons, branches: o.branches ?? [], save, card, remember: o.remember }));
+      treeView({ lessons: o.lessons, branches: o.branches ?? [], save, card, remember: o.remember, forks: forks && ((l: L) => forks(l.id)) }));
     if (hero) root.append(hero);
     root.append(page);
     return keepPlace(page, `${o.remember ?? 'course'}.place`);
@@ -324,7 +336,7 @@ export function defineCourse<L extends Lesson, S extends Progress = Progress, C 
   if (o.splash) showSplash(o.splash);
 
   const pages: CoursePage[] = [
-    { path: '/home', label: 'Home', view: o.home ?? courseHome({ ...o, store, lessonPath, remember: `${o.id}.tree`, noun: o.lesson?.noun }) },
+    { path: '/home', label: 'Home', view: o.home ?? courseHome({ ...o, store, lessonPath, remember: `${o.id}.tree`, noun: o.lesson?.noun, bridges: o.encyclopedia?.data.bridges?.length ? { site: o.encyclopedia.data, course: o.encyclopedia.course } : undefined }) },
     {
       path: `${lessonPath}/:id`,
       fullScreen: true,

@@ -30,9 +30,11 @@ export declare const ENCYCLOPEDIA_MODULE = "virtual:didactics/encyclopedia";
 /**
  * The encyclopedia's data (encyclopedia.ts EncyclopediaData): every JSON file
  * in `dir`, by path "encyclopedia/<name>.json", and every course in a folder
- * of `courses` that has a course.json: its title, icon and lessons' titles.
+ * of `courses` that has a course.json: its title, icon, save key and lessons'
+ * titles. With `bridges`, a JSON file holding the site's bridges (an array, or
+ * an object whose `bridges` is one, such as a catalog's map), those too.
  */
-export declare function readEncyclopedia(dir: string, courses: string): {
+export declare function readEncyclopedia(dir: string, courses: string, bridges?: string): {
     files: Record<string, unknown>;
     courses: Record<string, {
         title: string;
@@ -40,11 +42,13 @@ export declare function readEncyclopedia(dir: string, courses: string): {
         summary?: string;
         icon?: string;
         lessonPath?: string;
+        save?: string;
         lessons: Record<string, string>;
     }>;
+    bridges?: unknown[];
 };
-/** Serves ENCYCLOPEDIA_MODULE from readEncyclopedia(`dir`, `courses`), both relative to `root`. */
-export declare function encyclopediaModule(root: string, dir: string, courses: string): Plugin;
+/** Serves ENCYCLOPEDIA_MODULE from readEncyclopedia(`dir`, `courses`, `bridges`), all relative to `root`. */
+export declare function encyclopediaModule(root: string, dir: string, courses: string, bridges?: string): Plugin;
 /** A glob as workbox reads it (`*` within a folder, `{a,b}`) as a RegExp. */
 export declare function globRegExp(glob: string): RegExp;
 /**
@@ -145,10 +149,13 @@ export interface LessonAppOptions {
      * The site's encyclopedia, served as ENCYCLOPEDIA_MODULE: `dir`, the folder
      * of its files, and `courses`, the folder holding every course's folder,
      * both relative to `root` (in a site of courses, "../../encyclopedia" and "..").
+     * `bridges`, a JSON file of the site's bridges between courses (bridges.ts),
+     * puts each bridge in the trees of the two courses it joins.
      */
     encyclopedia?: {
         dir: string;
         courses: string;
+        bridges?: string;
     };
 }
 /** An icon in the web app manifest, with `src` relative to the built page. */

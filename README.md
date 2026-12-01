@@ -166,6 +166,7 @@ pin back before committing.
 | `check` | `check((ctx, options, rng) => steps)`, the figure that ends a lesson: one run of questions (each a picture, a question, choices, an answer and a why) under one count and one score |
 | `resume` | Lessons left part way: `LessonResume`, `lessonSignature`, `resumeFor`, `migrateResume`. `lessonView` uses it by itself |
 | `footnote` | Footnotes that open in a popup, or sit in the margin on a wide screen: `footnoteSet`, `footnoteMarker`, `openFootnote`, `closeFootnote`, `sideNotes`, `footnoteLegend`, `footnoteProblems` |
+| `bridges` | Short courses that join two courses on a site, drawn in each one's lesson tree after the lesson where it is approachable, with a hint of how ready the reader is here and in the other course: `bridgesHere`, `bridgeFork`, `sideHint`, `savedPassed`, `bridgeProblems` |
 | `encyclopedia` | A site-wide encyclopedia of ideas, people, places and things, with a page per course (its one-page glossary): `useEncyclopedia`, `encyclopediaView`, `entryLink` (the `[[words]]` link in lesson text), `readEntries`, `entryIndex`, `encyclopediaProblems`, `entryLinkProblems`; the build serves the data (`vite` `encyclopediaModule`, `readEncyclopedia`) |
 | `field-guide` | The course's field guide at /field-guide (on in `defineCourse` by default): the summary of every lesson done, grouped by trunk and branch, with the figures marked `"guide": true`, printable; `fieldGuideView`, `fieldGuideBody` (inside a page of the course's own), `guideGroups`, `guideFigures`, `inGuide` |
 | `glossary` | `glossaryFromLessons`, `glossaryFromFile`, `mergeGlossary`, `glossaryView({ entries, prose, lesson? })` (search, letter index, A to Z), `glossaryProblems` |
@@ -1076,6 +1077,43 @@ at build time for its desk): the words at 180 a minute (text, key ideas,
 captions, tasks), 2 minutes for each live figure (a lab), half a minute for
 each still and 2 for each quiz, kept per part. `courseHome` adds the badge by
 itself; a course drawing its own cards calls `effortBadge`.
+
+### Bridges between courses
+
+A bridge is a short course that joins two courses on a site. It shows in
+both courses' trees as a fork after the trunk lesson where this course has
+covered what it leans on: a dashed pill like a branch's, with the bridge
+glyph (`kind: 'bridge'`, colour `--b-bridge`), its title, "A bridge with
+<other course>" and its promise. Under the pill, always shown, one line
+for each side says how ready the reader is, with a dot that is full, half
+or empty: "Dirt: ready", or "Geology: better after Layers and Sand" with
+links to those lessons in the other course. The other course's progress is read from its save in
+localStorage (the courses share an origin). Nothing is locked; the lines
+are a hint of how approachable the bridge is. The pill opens a rail of the
+bridge's lessons: Coming while the bridge has no `folder`, and once its own
+course is written, Open links into it, counted done from its save.
+
+The bridges are the site's, in one JSON file (an array, or an object with a
+`bridges` array such as a catalog's map), served with the encyclopedia:
+
+```ts
+lessonApp({ …, encyclopedia: { dir: '../../encyclopedia', courses: '..', bridges: '../../catalog/map.json' } })
+```
+
+```jsonc
+{ "id": "rock-soil", "title": "From rock to soil", "between": ["geology", "soil"],
+  "promise": "Weathering, wind-blown loess and the till the glaciers left.",
+  "in": { "geology": { "after": "families", "needs": ["dunes", "families"] },
+          "soil": { "after": "made-of" } },
+  "lessons": [{ "id": "rot", "title": "How rock rots", "teaches": "…" }],
+  "folder": "rock-soil" }   // once written
+```
+
+`defineCourse` with `encyclopedia` draws the bridges that join its course
+by itself. A fork whose `after` is not on the trunk goes at the trunk's
+end. `bridgeProblems(site)` reports a place in a course the bridge does not
+join, a lesson that course does not have, or a placed bridge with no lessons.
+A home of the course's own adds them with `bridgeForks({ site, course, trunk, passed })`, which gives the forks to put after each trunk lesson by id: pass it to `treeView`'s `forks`, or append them after a lesson's card in a list of its own.
 
 ### Progress on two devices
 

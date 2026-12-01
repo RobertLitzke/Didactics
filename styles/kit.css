@@ -17,6 +17,7 @@
   --b-sound: #3fa596; --b-fir: #4f9a62; --b-moss: #8fac45; --b-lichen: #a2c07e;
   --b-madder: #d0607a; --b-plum: #b06aa8; --b-clay: #d27a54;
   --b-violet: #9a80e0;
+  --b-bridge: #e6b8d6;
   --b-gold: #e0aa45; --b-ember: #e08a45; --b-ice: #86b9de; --b-moon: #a8afd2; --b-sky: #6aa0e8; --b-sand: #c8a878;
   --bg: #1b172f;
   --bg-2: #2e2c53;
@@ -923,6 +924,22 @@ body.sheet-up { overflow: hidden; }
    branch colours to at least 3.8:1 on the page and the card in every course;
    the tick sits in the page colour. A branch with no colour keeps the teal. */
 .tree-tinted { --go-done: color-mix(in srgb, var(--branch) 80%, #fff); }
+/* A bridge to another course (bridges.ts): a dashed pill and rail, since its
+   lessons live in a course of their own, and under the pill, always shown, a
+   line each for how ready the reader is here and in the other course. */
+.tree-bridge .tree-pill { border-style: dashed; }
+.tree-bridge .tree-rail { border-left-style: dashed; }
+.bridge-ready { list-style: none; margin: 6px 0 0 4px; padding: 0; display: grid; gap: 2px; font-size: 0.88rem; color: var(--muted); }
+.bridge-ready li { display: flex; gap: 0.5em; align-items: baseline; }
+.bridge-ready a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+/* A dot per side: full when ready, half when some of what it leans on is done, empty when none. */
+.bridge-mark { flex: none; width: 0.7em; height: 0.7em; border-radius: 50%; border: 2px solid var(--branch); align-self: center; box-sizing: border-box; }
+.bridge-mark[data-mark="all"] { background: var(--branch); }
+.bridge-mark[data-mark="some"] { background: linear-gradient(90deg, var(--branch) 50%, transparent 50%); }
+.bridge-ready .is-ready { color: var(--text); }
+/* In a course's own list of lessons rather than the tree: no fork line. */
+ol:not(.tree) > .tree-bridge { --tree-line: rgba(182, 166, 204, 0.35); --tree-dot: 30px; --tree-gap: 8px; margin-left: 0; }
+ol:not(.tree) > .tree-bridge::before { content: none; }
 .tree-tinted .is-done > .tree-dot { background: var(--go-done); color: var(--bg); }
 
 /* ---- Reference (reference.ts): contents, then sections on paper -------- */

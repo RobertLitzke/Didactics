@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.43.0 (2026-12-01)
+
+- Bridges between courses (`bridges`): a short course joining two courses
+  forks in each one's tree after the lesson where it is approachable, as a
+  dashed pill with a bridge glyph, and says under it how ready the reader is
+  here and in the other course ("Dirt: ready", "Geology: better after
+  Layers", with a full, half or empty dot), read from that course's save.
+  Nothing is locked.
+- The build serves them with the encyclopedia (`encyclopedia.bridges`, a
+  JSON file), with each course's save key; `defineCourse` draws them, and
+  `bridgeForks` gives a home of a course's own the forks by lesson.
+- `treeView` takes `forks(trunkLesson)` for more forks after a trunk
+  lesson. A new branch kind, `bridge`, and token `--b-bridge`.
+
 ## 0.42.0 (2026-11-29)
 
 - A guess can explain itself: `guessFirst` takes `why`, one line per option

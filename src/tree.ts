@@ -57,7 +57,7 @@ export interface TreeBranch {
 }
 
 /** The sorts of branch, shared by every course. */
-export type BranchKind = 'local' | 'people' | 'hands-on' | 'further';
+export type BranchKind = 'local' | 'people' | 'hands-on' | 'further' | 'bridge';
 
 /**
  * Each kind of branch: its name, a glyph drawn in a 12-unit square, and the
@@ -84,6 +84,11 @@ export const BRANCH_KINDS: Readonly<Record<BranchKind, { label: string; glyph: s
     label: 'Further',
     glyph: 'M1 6h7.2L5.4 3.2l1.1-1.1 4.7 4.7-4.7 4.7-1.1-1.1 2.8-2.8H1z',
     shades: ['gold', 'ember', 'ice', 'moon', 'sky', 'sand'],
+  },
+  bridge: {
+    label: 'Bridge to another course',
+    glyph: 'M0 3.6h12V5h-1v6H9.4V8.4a3.4 3.4 0 0 0-6.8 0V11H1V5H0z',
+    shades: ['bridge'],
   },
 };
 
@@ -218,6 +223,8 @@ export interface TreeOptions<L extends TreeLesson> {
    * it has a place kept in the save (status.ts), for lessons that have parts.
    */
   started?: (lesson: L) => boolean;
+  /** More forks after a trunk lesson, drawn after its branches: a site's bridges (bridges.ts bridgeFork). */
+  forks?: (trunk: L) => Child[];
 }
 
 const MARK: Partial<Record<TreeState, string>> = { done: '✓' };
@@ -302,6 +309,7 @@ export function treeView<L extends TreeLesson>(o: TreeOptions<L>): HTMLElement {
   return el('ol.tree', {}, o.lessons.filter((l) => !l.branch).flatMap((l) => [
     nodeEl(l),
     ...o.branches.filter((b) => b.from === l.id).map((b) => (b.leaf ? leaf(b) : pill(b))),
+    ...(o.forks?.(l) ?? []),
   ]));
 }
 
