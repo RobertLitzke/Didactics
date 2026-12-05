@@ -234,7 +234,8 @@ main { display: block; }
 .btn-big { width: 100%; font-size: 1.3rem; padding: 16px; margin: 8px 0 4px; }
 .btn-small { padding: 6px 12px; min-height: 32px; font-size: 0.85rem; }
 .btn-ghost { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 2px var(--ink); }
-.btn-ghost:hover { background: rgba(42, 23, 48, 0.08); }
+/* A tapped answer keeps :hover on a phone, so no hover tint may cover its green or red. */
+.btn-ghost:not(:where(.right, .wrong)):hover { background: rgba(42, 23, 48, 0.08); }
 .btn-ghost.right { background: var(--good); color: #fff; box-shadow: none; opacity: 1; }
 .btn-ghost.wrong { background: var(--bad); color: #fff; box-shadow: none; opacity: 1; }
 .btn-danger { background: var(--bad); color: #fff; margin-top: 24px; }
@@ -1362,8 +1363,8 @@ ol:not(.tree) > .tree-bridge::before { content: none; }
 :where([data-look="paper"]) .btn-danger { background: var(--bad); }
 :where([data-look="paper"]) .seg button.on { background: var(--c-sun); }
 :where([data-look="paper"]) .is-next > .tree-dot { background: var(--c-sun); }
-:where([data-look="paper"]) .btn:not(:where(.paper, .fig, .summary) *):hover { background: color-mix(in oklab, var(--c-sun) 88%, #000); }
-:where([data-look="paper"]) .btn-ghost:not(:where(.paper, .fig, .summary) *):hover { background: rgba(42, 23, 48, 0.08); }
+:where([data-look="paper"]) .btn:not(:where(.paper, .fig, .summary) *, :where(.right, .wrong)):hover { background: color-mix(in oklab, var(--c-sun) 88%, #000); }
+:where([data-look="paper"]) .btn-ghost:not(:where(.paper, .fig, .summary) *, :where(.right, .wrong)):hover { background: rgba(42, 23, 48, 0.08); }
 [data-look="paper"] .release-tag:not(.release-released) { background: var(--release-tag, var(--c-sun)); }
 /* A branch's own colour, darkened for words on the light page. */
 [data-look="paper"] :is(.tree-pill-title, .tree-leaf-title) { color: color-mix(in oklab, var(--branch) 68%, #000); }
@@ -1412,7 +1413,7 @@ ol:not(.tree) > .tree-bridge::before { content: none; }
 /* The round back and Aa buttons sit on the band, in any look. */
 .lesson.banded .back-float, .lesson.banded .reading-float summary { background: rgba(0, 0, 0, 0.28); color: var(--c-text, #fff); }
 [data-look="night"] .lesson-band.branch-band { background: color-mix(in oklab, color-mix(in oklab, var(--branch) 34%, var(--c-bg)) 90%, #fff); }
-[data-look="night"] .btn-ghost:hover { background: rgba(255, 255, 255, 0.08); }
+[data-look="night"] .btn-ghost:not(:where(.right, .wrong)):hover { background: rgba(255, 255, 255, 0.08); }
 [data-look="night"] .fn-close:hover { background: rgba(255, 255, 255, 0.08); }
 [data-look="night"] .fig-verdict { color: var(--ink); }
 /* A word in a figure's colour, lifted toward white on the dark paper (the figure keeps the colour itself). */

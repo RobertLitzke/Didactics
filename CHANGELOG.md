@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.43.1 (2026-12-05)
+
+- A picked answer always shows its green or red. A phone keeps `:hover` on
+  the button just tapped, and the Night (and Paper) hover tint outranked
+  `.right` and `.wrong`, so the tapped answer lost its colour until the
+  reader touched something else. Hover rules for ghost buttons now skip
+  `.right` and `.wrong`, and a test checks every such rule.
+
 ## 0.43.0 (2026-12-01)
 
 - Bridges between courses (`bridges`): a short course joining two courses

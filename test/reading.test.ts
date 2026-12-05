@@ -78,4 +78,14 @@ describe('reading', () => {
     expect(css).toMatch(/\[data-look\] \.fig[^{]*\{[^}]*--ink: var\(--c-ink\)/);
     expect(css).toContain("@import './reading.css';");
   });
+
+  it('never lets a hover tint cover a picked answer\'s green or red', () => {
+    // A phone keeps :hover on the button just tapped, so a hover rule that
+    // outranks .right or .wrong hides the colour on the answer the reader picked.
+    for (const file of ['kit.css', 'plain-type.css', 'review-all.css']) {
+      const css = readFileSync(resolve(__dirname, '../styles', file), 'utf8');
+      const rules = css.match(/[^{}]*\.btn-ghost[^{}]*:hover[^{}]*\{/g) ?? [];
+      for (const rule of rules) expect(rule, `${file}: ${rule.trim()}`).toMatch(/\.right[\s\S]*\.wrong/);
+    }
+  });
 });
