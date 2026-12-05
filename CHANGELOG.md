@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.44.0 (2026-12-05)
+
+- A dial (`dial` in `figure`, and in `courseKit`): a dot dragged round a
+  ring, for a direction, a place round an orbit or anything else that comes
+  back round, with optional marks (`labels: 'compass'` or a list). It is a
+  `Slider` with a hidden range input underneath, so the arrow keys step on
+  past the top, a screen reader hears the shown value, and `lock`,
+  `guessFirst`, `player` and kept positions work unchanged. Styles in
+  kit.css (`.fig-dial`), coloured from the figure's own tokens in every look.
+
 ## 0.43.1 (2026-12-05)
 
 - A picked answer always shows its green or red. A phone keeps `:hover` on

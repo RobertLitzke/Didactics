@@ -346,6 +346,154 @@ export function slider(label: string, a: number | SliderOptions, max?: number, s
   };
 }
 
+export interface DialOptions {
+  /** The value it starts at. */
+  value: number;
+  show: (v: number) => string;
+  onInput: (v: number) => void;
+  /** Any CSS colour, for the dot. */
+  color?: string;
+  /** The value at the start of the turn. Default 0. */
+  min?: number;
+  /** The value a whole turn comes back round to: the same place on the ring as `min`. Default 360. */
+  max?: number;
+  /** Default 1. */
+  step?: number;
+  /**
+   * Marks round the ring, spaced evenly from `min`: 'compass' for N, E, S, W,
+   * or any list ('Jan', 'Apr', 'Jul', 'Oct'). Default none.
+   */
+  labels?: 'compass' | readonly string[];
+  /** Where `min` sits, in degrees clockwise from the top. Default 0, the top. */
+  start?: number;
+  /** Whether values grow clockwise. Default true, as a compass bearing does; false for an angle measured the mathematician's way. */
+  clockwise?: boolean;
+}
+
+const COMPASS = ['N', 'E', 'S', 'W'] as const;
+
+/**
+ * A control for a value that comes back round on itself, a direction, a
+ * bearing or a place on an orbit: a dot the reader drags round a ring, with
+ * the value shown beside it. It is a `Slider` like any other (a range input
+ * underneath, hidden, that takes the keys and the screen reader), so `lock`,
+ * `guessFirst`, `player` and a lesson's kept positions all work with it. The
+ * arrow keys step round past the top in either direction.
+ */
+export function dial(label: string, o: DialOptions): Slider {
+  const min = o.min ?? 0;
+  const max = o.max ?? 360;
+  const step = o.step ?? 1;
+  const span = max - min;
+  if (!(span > 0)) throw new Error(`a dial needs max above min, not ${min} to ${max}`);
+  const start = o.start ?? 0;
+  const sign = o.clockwise === false ? -1 : 1;
+  const top = max - step;
+  const wrap = (v: number) => {
+    let r = Math.round((v - min) / step) * step;
+    r = ((r % span) + span) % span;
+    return Math.min(top, min + r);
+  };
+  const input = el('input.fig-dial-input', { type: 'range', min, max: top, step, value: wrap(o.value), 'aria-label': label }) as HTMLInputElement;
+  const current = () => Number(input.value);
+  /** Degrees clockwise from the top, for a value. */
+  const angle = (v: number) => start + sign * ((v - min) / span) * 360;
+  const at = (deg: number, r: number) => {
+    const a = (deg * Math.PI) / 180;
+    return [r * Math.sin(a), -r * Math.cos(a)] as const;
+  };
+  const R = 38;
+  const marks = o.labels === 'compass' ? COMPASS : o.labels ?? [];
+  const hand = svg('line', { class: 'fig-dial-hand', x1: 0, y1: 0 });
+  const dot = svg('circle', { class: 'fig-dial-dot', r: 9 });
+  const face = svg('svg', { class: 'fig-dial-face', viewBox: '-50 -50 100 100', 'aria-hidden': 'true' },
+    svg('circle', { class: 'fig-dial-ring', r: R }),
+    ...marks.flatMap((m, i) => {
+      const deg = angle(min + (i / marks.length) * span);
+      const [x1, y1] = at(deg, R - 6);
+      const [x2, y2] = at(deg, R);
+      const [tx, ty] = at(deg, R - (m.length > 2 ? 19 : 16));
+      return [
+        svg('line', { class: 'fig-dial-tick', x1: x1.toFixed(2), y1: y1.toFixed(2), x2: x2.toFixed(2), y2: y2.toFixed(2) }),
+        Object.assign(svg('text', { class: m.length > 2 ? 'fig-dial-mark long' : 'fig-dial-mark', x: tx.toFixed(2), y: ty.toFixed(2), 'text-anchor': 'middle', 'dominant-baseline': 'central' }), { textContent: m }),
+      ];
+    }),
+    hand,
+    dot,
+  );
+  if (o.color) face.style.setProperty('--thumb', o.color);
+  const out = el('output', {}, '');
+  const node = el('div.fig-dial', {}, el('span', {}, label), el('div.fig-dial-body', {}, face, input, out));
+  const draw = (v: number) => {
+    const [x, y] = at(angle(v), R);
+    dot.setAttribute('cx', x.toFixed(2));
+    dot.setAttribute('cy', y.toFixed(2));
+    hand.setAttribute('x2', x.toFixed(2));
+    hand.setAttribute('y2', y.toFixed(2));
+    out.textContent = o.show(v);
+    input.setAttribute('aria-valuetext', o.show(v));
+  };
+  const fire = () => {
+    const v = current();
+    draw(v);
+    o.onInput(v);
+  };
+  const put = (v: number) => {
+    const w = wrap(v);
+    if (w === current()) return;
+    input.value = String(w);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+  input.addEventListener('input', fire);
+  // The arrow keys go on round past the top instead of stopping there.
+  input.addEventListener('keydown', (e) => {
+    const d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key];
+    node.classList.remove('by-pointer');
+    if (!d) return;
+    e.preventDefault();
+    put(current() + d * step);
+  });
+  const fromPointer = (e: PointerEvent) => {
+    const box = face.getBoundingClientRect();
+    const x = e.clientX - (box.left + box.width / 2);
+    const y = e.clientY - (box.top + box.height / 2);
+    if (!x && !y) return;
+    const deg = (Math.atan2(x, -y) * 180) / Math.PI;
+    put(min + ((sign * (deg - start)) / 360) * span);
+  };
+  let dragging = -1;
+  face.addEventListener('pointerdown', (e) => {
+    if (input.disabled) return;
+    e.preventDefault();
+    dragging = e.pointerId;
+    face.setPointerCapture?.(e.pointerId);
+    input.focus({ preventScroll: true });
+    // Focused for the arrow keys, but a tap does not ring the dial as a key would.
+    node.classList.add('dragging', 'by-pointer');
+    fromPointer(e);
+  });
+  face.addEventListener('pointermove', (e) => {
+    if (e.pointerId === dragging && !input.disabled) fromPointer(e);
+  });
+  const end = (e: PointerEvent) => {
+    if (e.pointerId !== dragging) return;
+    dragging = -1;
+    node.classList.remove('dragging');
+  };
+  face.addEventListener('pointerup', end);
+  face.addEventListener('pointercancel', end);
+  draw(current());
+  return {
+    node,
+    input,
+    value: current,
+    set: (v) => {
+      input.value = String(wrap(v));
+      fire();
+    },
+  };
+}
+
 export interface Player {
   /** The Play / Pause / Play again button, to put beside the slider. */
   node: HTMLButtonElement;
