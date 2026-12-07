@@ -67,7 +67,11 @@ npm run dev -w <course>         # look at the lesson at phone width
 1. **Student read-through**: dump the lesson text and a one-line description
    of each figure to markdown; give it to a Haiku subagent playing a curious
    student of the course's audience, who quotes every line that confused
-   them. Revise; one to three rounds with a fresh student.
+   them. Revise; one to three rounds with a fresh student. In parallel, a
+   second subagent reads the same dump for style only (Rob, 7 Dec 2026): it
+   checks the lesson guide's Prose, "Cutting the scaffolding" and
+   "Consistency and variety" rules and quotes each trope, clumsy phrase or
+   claim that disagrees with the lesson's own recipes, figures or footnotes.
 2. **Gemini queue**: append `{ "lesson": "<id>", "added": "YYYY-MM-DD",
    "what": "…", "notes"?: "…" }` to `courses/<course>/tools/review-queue.json`.
    Rob runs the queue; never ask for his OpenRouter key.
