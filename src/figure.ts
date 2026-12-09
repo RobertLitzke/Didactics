@@ -494,6 +494,79 @@ export function dial(label: string, o: DialOptions): Slider {
   };
 }
 
+export interface PillsOptions {
+  /** The words on each pill, in order; the value is the index of the one picked. */
+  options: readonly string[];
+  /** The index it starts at. */
+  value: number;
+  onInput: (i: number) => void;
+  /** Any CSS colour, for the dot on the picked pill. */
+  color?: string;
+}
+
+/**
+ * A control for a choice among a few named things (a seamount or an island
+ * arc, retrigger or legato), where a slider would suggest an order or a
+ * quantity: a row of pills, one picked. It is a radio group to a screen
+ * reader and the keys (Tab onto the picked pill, the arrow keys move the
+ * pick), and a `Slider` underneath, with a hidden range input holding the
+ * index, so `lock`, `guessFirst` and a lesson's kept positions treat it as a
+ * slider and a slider it replaces keeps its saved place.
+ */
+export function pills(label: string, o: PillsOptions): Slider {
+  const n = o.options.length;
+  if (n < 2) throw new Error(`pills need two options or more, not ${n}`);
+  const clamp = (i: number) => Math.max(0, Math.min(n - 1, Math.round(i)));
+  const input = el('input.fig-pills-input', { type: 'range', min: 0, max: n - 1, step: 1, value: clamp(o.value), tabindex: '-1', 'aria-hidden': 'true' }) as HTMLInputElement;
+  const current = () => Number(input.value);
+  const put = (i: number) => {
+    const w = clamp(i);
+    if (input.disabled || w === current()) return;
+    input.value = String(w);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    buttons[w].focus({ preventScroll: true });
+  };
+  const buttons = o.options.map((text, i) => {
+    const b = el('button.fig-pill', { type: 'button', role: 'radio', onclick: () => put(i) }, text) as HTMLButtonElement;
+    b.addEventListener('keydown', (e) => {
+      const to = { ArrowRight: i + 1, ArrowDown: i + 1, ArrowLeft: i - 1, ArrowUp: i - 1, Home: 0, End: n - 1 }[e.key];
+      if (to === undefined) return;
+      e.preventDefault();
+      put(((to % n) + n) % n);
+    });
+    return b;
+  });
+  const row = el('div.fig-pills-row', { role: 'radiogroup', 'aria-label': label }, buttons);
+  if (o.color) row.style.setProperty('--thumb', o.color);
+  const node = el('div.fig-pills', {}, el('span', { 'aria-hidden': 'true' }, label), row, input);
+  const draw = () => {
+    const at = current();
+    buttons.forEach((b, i) => {
+      b.classList.toggle('on', i === at);
+      b.setAttribute('aria-checked', String(i === at));
+      b.tabIndex = i === at ? 0 : -1;
+    });
+  };
+  // `lock` disables the input; the pills follow it.
+  const follow = () => buttons.forEach((b) => (b.disabled = input.disabled));
+  new MutationObserver(follow).observe(input, { attributes: true, attributeFilter: ['disabled'] });
+  input.addEventListener('input', () => {
+    draw();
+    o.onInput(current());
+  });
+  draw();
+  return {
+    node,
+    input,
+    value: current,
+    set: (i) => {
+      input.value = String(clamp(i));
+      draw();
+      o.onInput(current());
+    },
+  };
+}
+
 export interface Player {
   /** The Play / Pause / Play again button, to put beside the slider. */
   node: HTMLButtonElement;

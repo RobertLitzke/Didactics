@@ -15,7 +15,7 @@ h2 { font-weight: 600; letter-spacing: 0.02em; text-transform: none; font-size: 
   text-shadow: none;
   transform: none;
 }
-.tag, .eyebrow, .seg button, .fig-slider span, .navmenu summary, .navmenu nav a, .count, .field > span,
+.tag, .eyebrow, .seg button, .fig-slider span, .fig-pills > span, .navmenu summary, .navmenu nav a, .count, .field > span,
 .key-ideas .key-title, .update-text strong, .part-n {
   font-family: var(--font);
   font-weight: 800;

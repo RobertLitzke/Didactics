@@ -156,7 +156,7 @@ pin back before committing.
 | `course-view` | `courseSection({ edits, fileName, pieces? })`, the Settings section to download (all, or one piece such as a lesson), load and reset the course's text; `pieceFileName` |
 | `code-text` | The words a course writes in its code, as the course file's `"code"` table: `isProse`, `templateParts`, `codeTextProblems`, `liveCodeText` (shows edited words in the running page) |
 | `code-scan` | Node only, with the course's `typescript`: `scanCode`, `codeTable`, `readSources`, `rewriteCode` (writes edited strings back into a source file) |
-| `figure` | What a figure is: `figure(goals, build, { options? })`, `quiz(build)`, `frame` (around an SVG, or `frame({ drawing })` around a canvas, video or photo), `canvasFrame`, `slider` (linear, `steps`, or `scale: 'log'`), `dial` (a dot round a ring, for directions and other values that come back round), `player` (a Play button for a time slider), `animate`, `standaloneFigure` (a figure outside a lesson, for a reference page, a gallery or a test), `testContext`, `figureReady`, guess-first helpers (`guessFirst`, `lock`, `choices` with `mark`, `lockIn`, `placeable`, `verdict`, `showVerdict`, `tellCard`), `startRng` for a flash card's readings |
+| `figure` | What a figure is: `figure(goals, build, { options? })`, `quiz(build)`, `frame` (around an SVG, or `frame({ drawing })` around a canvas, video or photo), `canvasFrame`, `slider` (linear, `steps`, or `scale: 'log'`), `dial` (a dot round a ring, for directions and other values that come back round), `pills` (a row of pills, one picked, for a choice among a few named things), `player` (a Play button for a time slider), `animate`, `standaloneFigure` (a figure outside a lesson, for a reference page, a gallery or a test), `testContext`, `figureReady`, guess-first helpers (`guessFirst`, `lock`, `choices` with `mark`, `lockIn`, `placeable`, `verdict`, `showVerdict`, `tellCard`), `startRng` for a flash card's readings |
 | `charts` | Figures drawn from a lesson's JSON alone, no course code: `charts({ palette?, asset? })` gives `timeline`, `tree`, `scale` (a scale comparison, linear or log, in the reader's units) and `plate` (an image with labels in its margins); `CHART_IDS`, `wrap` |
 | `live-charts` | Live figures from a lesson's JSON alone: `liveCharts({ palette?, asset?, photos? })` gives `hotspots`, `compare`, `timeline-live`, `scale-guess`, `groups`, `id-key` (either-or, or entered anywhere), `clue-board`, `loop`, `regroup` and the quiz `id-drill`; `LIVE_CHART_IDS` |
 | `maps` | Real places under a figure: `loadRelief` (a grid of heights from a Terrarium PNG and its JSON), `mapView` (canvas plus an SVG for labels), `paintRelief` (sun, exaggeration, water level, a colour per cell), `lakeMask` (lakes from a point on each), `hillshade`, `profile`, `outcrops` (tilted layers meeting the ground), `mapLabels`, `mapLines`, `mapAreas`, `scaleBar`, `mapKey`; `maps({ palette, asset })` gives the `map` chart and the live `map-live` (`liveMapOptionsProblems`) |
@@ -273,7 +273,7 @@ import { courseKit } from 'didactics/kit';
 export * from 'didactics/figure';
 export const COL = { ink: '#2a2547', soft: '#6a5c80', paper: '#fffaf0', effort: '#e0663f', load: '#3a7bd5', pivot: '#0e7a8f' } as const;
 export type ColorKey = keyof typeof COL;
-export const { slider, dial, prose, tint } = courseKit(COL);
+export const { slider, dial, pills, prose, tint } = courseKit(COL);
 ```
 
 `slider` is Didactics' slider with its colour named by a palette key
@@ -345,7 +345,16 @@ a drawing that measures angles anticlockwise from the right. A dial is a
 step on round past the top) and the screen reader, so `lock`, `guessFirst`,
 `player` and kept positions treat it as one. A quantity that does not come
 round again (a sun height, a tilt, a wave angle off the shore) stays a
-slider. A figure whose options name things (a
+slider. A choice among a few named things with no order between them (a
+seamount or an island arc, retrigger or legato, a bulkhead built or not)
+takes **pills**: `pills('On the plate', { options: ['Seafloor and chert',
+'Seamount', 'Island arc'], value: 0, onInput, color: 'rose' })`, a row of
+pills with one picked, whose value is the index. A screen reader hears a
+radio group; Tab reaches the picked pill and the arrow keys move the pick.
+It is a `Slider` too, with a hidden range input holding the index, so
+`lock`, `guessFirst` and kept positions work, and a slider it replaces
+keeps its readers' saved places. Values in order (sizes, grades, a week)
+stay a slider. A figure whose options name things (a
 photo, a subject) gives them a check, `figure<{ photo: string }>(goals,
 build, { options: (o) => problems })`, and `lessonProblems` runs it on every
 block. A figure that paints only once something loads calls

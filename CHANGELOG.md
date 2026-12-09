@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.46.0 (2026-12-09)
+
+- Pills (`pills` in `figure`, and in `courseKit`): a row of pills, one
+  picked, for a choice among a few named things where a slider suggested an
+  order. A radio group to a screen reader and the keys (arrow keys, Home,
+  End). It is a `Slider` with a hidden range input holding the index, so
+  `lock`, `guessFirst` and kept positions work, and a slider it replaces
+  keeps its saved place. Styles in kit.css (`.fig-pills`), from the look's
+  own tokens.
+
 ## 0.45.0 (2026-12-09)
 
 - For the Courses Android app, which reads each lesson as a spoken episode
