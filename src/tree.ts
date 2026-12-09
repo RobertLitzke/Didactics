@@ -143,10 +143,14 @@ export interface TreeNode<L extends TreeLesson> {
   wanting: L[];
 }
 
-/** Every lesson's state, by id. */
-export function treeStates<L extends TreeLesson>(lessons: readonly L[], save: Progress): Map<string, TreeNode<L>> {
+/**
+ * Every lesson's state, by id. `heard` names lessons listened to as episodes
+ * in the Android app: they count as met for `needs` and `betterAfter`, which
+ * are advice, but are not done.
+ */
+export function treeStates<L extends TreeLesson>(lessons: readonly L[], save: Progress, heard: (id: string) => boolean = () => false): Map<string, TreeNode<L>> {
   const byId = new Map(lessons.map((l) => [l.id, l]));
-  const unmet = (ids: readonly string[] | undefined) => (ids ?? []).filter((id) => !passed(save, id)).map((id) => byId.get(id)).filter((l): l is L => l !== undefined);
+  const unmet = (ids: readonly string[] | undefined) => (ids ?? []).filter((id) => !passed(save, id) && !heard(id)).map((id) => byId.get(id)).filter((l): l is L => l !== undefined);
   const out = new Map<string, TreeNode<L>>();
   const trunk = lessons.filter((l) => !l.branch);
   /** Lessons whose `needs` are all passed: Next is one of these while there are any. */
@@ -225,6 +229,8 @@ export interface TreeOptions<L extends TreeLesson> {
   started?: (lesson: L) => boolean;
   /** More forks after a trunk lesson, drawn after its branches: a site's bridges (bridges.ts bridgeFork). */
   forks?: (trunk: L) => Child[];
+  /** Lessons heard as episodes in the Android app (listening.ts): they count as met for a later lesson's advice. */
+  heard?: (id: string) => boolean;
 }
 
 const MARK: Partial<Record<TreeState, string>> = { done: '✓' };
@@ -264,7 +270,7 @@ function forkAttrs(b: TreeBranch, base: string): { className: string; style: str
  * left open before; the rest start shut.
  */
 export function treeView<L extends TreeLesson>(o: TreeOptions<L>): HTMLElement {
-  const states = treeStates(o.lessons, o.save);
+  const states = treeStates(o.lessons, o.save, o.heard);
   const open = readOpen(o.remember);
   const started = o.started ?? ((l: L) => lessonStatus(o.save, l as StatusLesson) === 'started');
   const nodeEl = (l: L) => {

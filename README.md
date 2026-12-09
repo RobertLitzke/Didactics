@@ -191,6 +191,11 @@ pin back before committing.
 | `review-all` | `allCoursesReview({ courses: [{ key, title, save, href, icon?, theme? }] })`, every course's cards in one sitting, each in its colours, answers written back to each save, one .apkg of all; style with `didactics/styles/review-all.css` |
 | `review-view` | `reviewView({ store, title, lessons, figures, deck?, media?, blurb? })`, the review page: today's counts, decks, sittings with Anki's four buttons, options, and the .apkg download |
 | `quiz` | The flash-card shape (`Card`, `conceptCard` for hand-written cards) a course's deck is written in |
+| **The Android app** | |
+| `episode` | A lesson as a spoken episode, from its JSON and `audio` tags: `episode(lesson, { course, courseTitle, asides?, lexicon? })`, `speechText` (markup, units, ranges and respellings to plain words), `hasEpisode`, `SPOKEN_WPM`; runs in Node, for the site build |
+| `listening` | The site-wide record of episodes heard and the lab queue: `readListening`, `updateListening`, `markListened`, `heardIn`, `syncDone`, `labQueue`, `nextInLab`, `dropFromLab`, `forgetCourse`, `LISTENING_KEY` |
+| `native` | The bridge to the app: `nativeApp()` (null on the plain web), its `send`, `on` and `status`; `parseAppMessage`, the `PageMessage` and `AppMessage` types |
+| `listen-ui` | What a course page draws inside the app only: `listenControls` (Listen, + Playlist, the headphones mark and Lab), `listenBar` for the course home, `headphones` |
 
 Each source file opens with a comment saying what it is for, and each export
 has a doc comment.
@@ -1127,6 +1132,44 @@ by itself. A fork whose `after` is not on the trunk goes at the trunk's
 end. `bridgeProblems(site)` reports a place in a course the bridge does not
 join, a lesson that course does not have, or a placed bridge with no lessons.
 A home of the course's own adds them with `bridgeForks({ site, course, trunk, passed })`, which gives the forks to put after each trunk lesson by id: pass it to `treeView`'s `forks`, or append them after a lesson's card in a list of its own.
+
+### Inside the Android app: episodes and labs
+
+The Courses Android app shows the site in a WebView and plays each lesson as
+a spoken episode, made on the phone by a local voice from a script the site
+build writes (`episode`). The listener hears the prose first; the figures,
+the paragraphs that explain them and the check wait on the lesson's **lab
+page**, `#/lesson/<id>/lab`, which `defineCourse` routes. Doing every task
+there finishes the lesson, as the lesson page does.
+
+Paragraphs carry an optional `audio` tag in the lesson JSON:
+
+```json
+{ "type": "text", "text": "Drag the slider to pull the plates apart.", "audio": "figure" }
+{ "type": "text", "text": "So the middle of the rift drops.", "audio": "only" }
+{ "type": "text", "text": "Its floor sinks 1500–2000 m.", "say": "Its floor sinks fifteen hundred to two thousand metres." }
+```
+
+| Tag | Episode | Lesson page | Lab page |
+| --- | --- | --- | --- |
+| none | spoken | shown | no |
+| `figure` | left out | shown | shown beside its figure |
+| `only` | spoken | hidden | no |
+| `spoken` | spoken | shown | no (checked by hand, though it names the screen) |
+
+`say` speaks other words in place of a paragraph. A figure block can take
+`"lab": false` to stay off the lab page; a lesson `"audio": false` has no
+episode. Digression footnotes are spoken as asides, which the app opens with
+a short sound; technical notes are not. `lessonShapeProblems` checks all of it.
+
+Inside the app only (`nativeApp()` finds the injected `coursesNative`
+object), cards and the lesson's top line get Listen and + Playlist, a heard
+lesson a headphones mark and its Lab link, and the course home a bar with the
+labs waiting and Add the course to the playlist. What was heard is kept once
+for the site (`listening`, key `didactics.listening`); a heard lesson counts
+as met for a later lesson's "Better after" advice, and leaves the lab queue
+once it is done. On the plain web nothing of this is drawn and the key is
+never written, so a course looks and works exactly as before.
 
 ### Progress on two devices
 

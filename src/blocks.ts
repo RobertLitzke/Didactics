@@ -40,11 +40,38 @@ export interface DiagramBlock<F extends string = string> {
    * keeping as a reference, such as a photo of a mineral; never a quiz.
    */
   guide?: boolean;
+  /**
+   * In the Android app's lab page (lesson.ts, lab mode), which shows a
+   * listened lesson's figures without its prose: false leaves out a
+   * decorative still that the episode made unneeded. Shown by default.
+   */
+  lab?: boolean;
 }
+
+/**
+ * Where a paragraph goes when the lesson is also an episode in the Android
+ * app (episode.ts). Untagged text is spoken and shown, as on the web.
+ * `figure`: about a figure, so left out of the episode and shown with the
+ * figures in the lab page. `only`: a bridge for the ear, spoken but never
+ * shown. `spoken`: checked by hand, spoken although it names something on
+ * screen. On the plain web only `only` changes anything: it is hidden.
+ */
+export type AudioTag = 'figure' | 'only' | 'spoken';
+export const AUDIO_TAGS: readonly AudioTag[] = ['figure', 'only', 'spoken'];
+
+/** A paragraph of the article. */
+export type TextBlock = {
+  type: 'text';
+  text: string;
+  /** Where it goes in the episode and the lab (AudioTag). */
+  audio?: AudioTag;
+  /** What the episode says in place of `text`, for a sentence that reads badly aloud. Plain words, no markup. */
+  say?: string;
+};
 
 export type Block<F extends string = string> =
   /** A paragraph of the article. */
-  | { type: 'text'; text: string }
+  | TextBlock
   /** The few ideas to hold on to, as a short list set apart from the article. */
   | { type: 'key_ideas'; title: string; points: string[] }
   | DiagramBlock<F>;
@@ -71,6 +98,8 @@ export function lessonShapeProblems(raw: unknown, where: string): string[] {
   const out: string[] = [];
   const str = (v: unknown) => typeof v === 'string';
   for (const k of ['id', 'title'] as const) if (!str((raw as Record<string, unknown>)[k])) out.push(`${where}: "${k}" should be text`);
+  const audio = (raw as Record<string, unknown>).audio;
+  if (audio !== undefined && audio !== false) out.push(`${where}: "audio" on a lesson can only be false`);
   const summary = (raw as Record<string, unknown>).summary;
   if (summary !== undefined && !(Array.isArray(summary) && summary.every(str))) out.push(`${where}: "summary" should be a list of points`);
   raw.parts.forEach((p, i) => {
@@ -85,12 +114,17 @@ export function lessonShapeProblems(raw: unknown, where: string): string[] {
         out.push(`${bat}: "type" should be one of ${BLOCK_TYPES.join(', ')}`);
       } else if (block.type === 'text') {
         if (!str(block.text)) out.push(`${bat}: a text block needs "text"`);
+        if (block.audio !== undefined && !(AUDIO_TAGS as readonly unknown[]).includes(block.audio)) out.push(`${bat}: "audio" should be one of ${AUDIO_TAGS.join(', ')}`);
+        if (block.say !== undefined && !(str(block.say) && (block.say as string).trim())) out.push(`${bat}: "say" should be the words to speak`);
+        if (block.say !== undefined && (block.audio === 'figure')) out.push(`${bat}: "say" on a figure paragraph is never spoken`);
+        if (block.audio === 'figure' && !(part.blocks as unknown[]).some((x) => (DIAGRAM_TYPES as readonly unknown[]).includes((x as { type?: unknown } | null)?.type))) out.push(`${bat}: a "figure" paragraph needs a figure in its part`);
       } else if (block.type === 'key_ideas') {
         if (!str(block.title) || !Array.isArray(block.points) || !block.points.every(str)) out.push(`${bat}: key_ideas needs a "title" and a list of "points"`);
       } else {
         if (!str(block.id) || !block.id) out.push(`${bat}: a ${block.type} needs an "id"`);
         if (!str(block.caption)) out.push(`${bat}: a ${block.type} needs a "caption"`);
         if (block.aspect_ratio !== undefined && !(typeof block.aspect_ratio === 'number' && block.aspect_ratio > 0)) out.push(`${bat}: "aspect_ratio" should be a number above 0`);
+        if (block.lab !== undefined && typeof block.lab !== 'boolean') out.push(`${bat}: "lab" should be true or false`);
         if (block.guide !== undefined && typeof block.guide !== 'boolean') out.push(`${bat}: "guide" should be true or false`);
         else if (block.guide === true && block.type === 'quiz') out.push(`${bat}: a quiz cannot go in the field guide`);
       }

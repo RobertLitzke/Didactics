@@ -1457,3 +1457,14 @@ ol:not(.tree) > .tree-bridge::before { content: none; }
 [data-look="night"] .fig :is(svg, canvas, img, .scene) { filter: brightness(0.88); }
 [data-look="night"] .fig :is(svg, canvas, img, .scene) :is(svg, canvas, img) { filter: none; }
 }
+
+/* Inside the Courses Android app only (listen-ui.ts): Listen, Add to playlist,
+   the headphones mark of a heard lesson, its Lab link, the course home's
+   listening bar, and the lab page's Next. None of it is drawn on the web. */
+.heard-mark { width: 1.1em; height: 1.1em; color: var(--accent, currentColor); vertical-align: -0.15em; flex: none; }
+.listen-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.lesson-actions .listen-controls { justify-content: flex-end; }
+.lesson-meta-extra { flex-basis: 100%; }
+.listen-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 12px 0; }
+.listen-bar .heard-mark { width: 1.4em; height: 1.4em; }
+.lab-next { margin: 0 0 8px; color: var(--ink-soft); }

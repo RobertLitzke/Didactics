@@ -68,7 +68,15 @@ export interface Lesson<F extends string = string> {
   summary: string[];
   /** Notes its text marks with [^id], shown in a popup (footnote.ts). */
   footnotes?: Footnotes;
+  /** false: no episode in the Android app (episode.ts), for a lesson that is mostly a game. */
+  audio?: false;
 }
+
+/** Whether a block shows on the lab page: a figure not marked `lab: false`, the check, or a paragraph tagged `figure`. */
+export const inLab = (b: Block): boolean => (isDiagram(b) ? b.type === 'quiz' || b.lab !== false : b.type === 'text' && b.audio === 'figure');
+
+/** Whether a block shows on the lesson page: everything but the episode's own `only` paragraphs. */
+export const onPage = (b: Block): boolean => !(b.type === 'text' && b.audio === 'only');
 
 /** Every piece of a lesson's text that takes markup, in reading order. */
 export function lessonTexts(lesson: Lesson): string[] {
@@ -163,6 +171,17 @@ export interface LessonViewOptions<L extends Lesson, S extends Progress> {
    * app keeps it for review (review.ts). defineCourse fills this in.
    */
   answered?: (lesson: L, at: string, figure: string, q: AnsweredQuestion) => void;
+  /**
+   * `lab`: the lab page of the Android app, for a lesson already heard as an
+   * episode. It shows only the figures, the paragraphs tagged `figure` beside
+   * them, and the check, every part open at once; doing every task finishes
+   * the lesson, as the lesson page does. Default `lesson`.
+   */
+  mode?: 'lesson' | 'lab';
+  /** More in the quiet line under the lede, such as the Android app's Listen button (listen-ui.ts). */
+  meta?: (lesson: L) => Child;
+  /** On the lab page, where Next goes once the lab is done: the next lesson in the reader's lab queue. */
+  labNext?: (lesson: L) => { href: string; title: string } | null;
 }
 
 /** The view for a route like /lesson/:id. */
@@ -220,6 +239,7 @@ export function lessonView<L extends Lesson, S extends Progress>(o: LessonViewOp
       return;
     }
     let alive = true;
+    const lab = o.mode === 'lab';
     const closed = new AbortController();
     const save = o.store.get();
     const replay = save.lessons[lesson.id]?.done === true;
@@ -358,8 +378,11 @@ export function lessonView<L extends Lesson, S extends Progress>(o: LessonViewOp
     const parts = lesson.parts.length;
     const metaText = el('span.lesson-meta-text', {}, `${effortLine(effort)} · ${parts} ${parts === 1 ? 'part' : 'parts'}`);
     const meta = el('div.lesson-meta');
+    const extraChild = o.meta?.(lesson);
+    const extra = extraChild ? el('span.lesson-meta-extra', {}, extraChild) : null;
     const showMeta = () => meta.replaceChildren(metaText,
-      el('button.link-button.lesson-mark', { type: 'button', onclick: ask }, replay ? 'Mark not done' : 'Mark done'));
+      el('button.link-button.lesson-mark', { type: 'button', onclick: ask }, replay ? 'Mark not done' : 'Mark done'),
+      ...(extra instanceof Node ? [extra] : []));
     function ask() {
       meta.replaceChildren(
         el('span.lesson-meta-text', {}, replay
@@ -384,7 +407,7 @@ export function lessonView<L extends Lesson, S extends Progress>(o: LessonViewOp
       style: branch?.color ? `--branch: ${branch.color}` : '',
     },
       markNode ? el('span.lesson-band-mark', { 'aria-hidden': 'true' }, markNode as Child) : null,
-      el('p.eyebrow', {}, o.course ? `${o.course} · ${place}` : place),
+      el('p.eyebrow', {}, [lab ? 'Lab' : null, o.course, place].filter(Boolean).join(' · ')),
       posterTitle,
       branch ? el('p.lesson-branch', { title: branch.kind ? BRANCH_KINDS[branch.kind].label : '' }, branchGlyph(branch.kind), branch.title) : null,
     );
@@ -392,7 +415,10 @@ export function lessonView<L extends Lesson, S extends Progress>(o: LessonViewOp
     const paper = el('div.paper', {},
       el('div.article-intro', {},
         band,
-        el('p.lede', {}, /[.!?]$/.test(lesson.teaches) ? lesson.teaches : lesson.teaches + '.'),
+        lab
+          ? el('p.lede', {}, 'The figures and the check for this lesson, after its episode. You have heard the answers, so see what you recall. ',
+            el('a', { href: `#${lessonPath}/${lesson.id}` }, 'Read the whole lesson'), '.')
+          : el('p.lede', {}, /[.!?]$/.test(lesson.teaches) ? lesson.teaches : lesson.teaches + '.'),
         o.intro?.(lesson),
         meta,
       ),
@@ -411,24 +437,27 @@ export function lessonView<L extends Lesson, S extends Progress>(o: LessonViewOp
     // On a wide screen the notes sit in the margin, beside their lines.
     sideNotes(paper, closed.signal);
 
+    const shows = lab ? inLab : onPage;
     const renderPart = (part: Part, i: number): Promise<void> => {
       const tasks: Promise<void>[] = [];
       const section = el('section.part', {}, el('h2', {}, el('span.part-n', {}, String(i + 1)), part.title));
       article.append(section);
       (outlineItems[i].firstElementChild as HTMLButtonElement).disabled = false;
       requestAnimationFrame(outlineHere);
-      section.append(...part.blocks.map((b, j) => {
+      // Keys count every block, shown or not, so a figure keeps its state between the lesson and the lab.
+      section.append(...part.blocks.flatMap((b, j) => {
+        if (!shows(b)) return [];
         const key = blockKey(i, j);
         const node = renderBlock(b, blockCtx(i, key, isDiagram(b) ? b.id : ''), tasks, notes, keeping(i, key));
         node.dataset.at = key;
-        return node;
+        return [node];
       }));
       return Promise.all(tasks).then(() => undefined);
     };
 
     /** A button at the end of a part, enabled once its tasks are done. */
     const gate = (ready: Promise<void>, last: boolean): Promise<void> => {
-      const btn = el('button.btn.btn-big', { type: 'button', disabled: true }, last ? 'Finish the lesson' : 'Continue') as HTMLButtonElement;
+      const btn = el('button.btn.btn-big', { type: 'button', disabled: true }, last ? (lab ? 'Finish the lab' : 'Finish the lesson') : 'Continue') as HTMLButtonElement;
       const hint = el('p.gate-hint', {}, 'Finish the tasks above to go on.');
       const skip = el('button.link-button.gate-mark', { type: 'button', onclick: () => mark(true) }, 'or mark the whole lesson done');
       const box = el('div.gate', {}, hint, btn, skip);
@@ -451,6 +480,14 @@ export function lessonView<L extends Lesson, S extends Progress>(o: LessonViewOp
      * the save as it is now, so a lesson just finished counts as passed.
      */
     const onwardButtons = (): HTMLElement => {
+      if (lab) {
+        const queued = o.labNext?.(lesson);
+        return el('div.gate.onward.lab-onward', {},
+          queued ? el('p.lab-next', {}, 'Next in your lab queue: ', el('b', {}, queued.title)) : null,
+          queued ? el('a.btn.btn-big', { href: queued.href }, 'Next lab') : null,
+          el('a.btn.btn-big', { className: queued ? 'btn btn-big btn-ghost' : 'btn btn-big', href: `#${home}` }, 'Back to the lessons'),
+        );
+      }
       const go = onward(o.lessons, o.branches ?? [], lesson.id, o.store.get(), (l) => l.parts.length > 0);
       const href = (l: L) => `#${lessonPath}/${l.id}`;
       return el('div.gate.onward', {},
@@ -501,9 +538,20 @@ export function lessonView<L extends Lesson, S extends Progress>(o: LessonViewOp
         // Done before: the summary first, then everything, with nothing to do to see it.
         const best = save.lessons[lesson.id];
         article.before(summary(best?.of ? `Best check: ${best.best} of ${best.of} right` : null));
-        lesson.parts.forEach((p, i) => void renderPart(p, i));
+        lesson.parts.forEach((p, i) => (!lab || p.blocks.some(inLab)) && void renderPart(p, i));
         reached(total);
         article.append(onwardButtons());
+        return;
+      }
+      if (lab) {
+        // Every part with something for the lab, all open at once; doing every task finishes the lesson.
+        const ready = lesson.parts.flatMap((p, i) => (p.blocks.some(inLab) ? [renderPart(p, i)] : []));
+        if (resumed) backToPlace(null);
+        reached(1);
+        await gate(Promise.all(ready).then(() => undefined), true);
+        if (!alive) return;
+        reached(total);
+        finish();
         return;
       }
       for (const [i, part] of lesson.parts.entries()) {

@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.45.0 (2026-12-09)
+
+- For the Courses Android app, which reads each lesson as a spoken episode
+  and saves the figures for afterwards. Nothing changes on the plain web.
+- Audio tags on lesson text (`blocks`): `audio` (`figure`, `only`,
+  `spoken`) and `say` on a text block, `lab: false` on a figure, and
+  `audio: false` on a lesson, all checked by `lessonShapeProblems`. The
+  lesson page hides `only` paragraphs, which no lesson has yet.
+- `episode` (also in `lib/` for Node): a lesson's episode script from its
+  JSON, and `speechText` for units, ranges, markup and respellings.
+- `lessonView` takes `mode: 'lab'`: only the figures, their `figure`
+  paragraphs and the check, every part open, and doing every task finishes
+  the lesson; `labNext` names the next lab queued. `defineCourse` routes it
+  at `/lesson/:id/lab`. `meta` adds to the line under the lede.
+- `listening`, the site-wide record of episodes heard and the lab queue;
+  `native`, the bridge to the app (null on the web); `listen-ui`, the
+  controls drawn only inside the app. `treeStates` and `treeView` take
+  `heard`: a heard lesson counts as met for later lessons' advice.
+
 ## 0.44.0 (2026-12-05)
 
 - A dial (`dial` in `figure`, and in `courseKit`): a dot dragged round a

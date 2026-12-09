@@ -25,13 +25,35 @@ export interface DiagramBlock<F extends string = string> {
      * keeping as a reference, such as a photo of a mineral; never a quiz.
      */
     guide?: boolean;
+    /**
+     * In the Android app's lab page (lesson.ts, lab mode), which shows a
+     * listened lesson's figures without its prose: false leaves out a
+     * decorative still that the episode made unneeded. Shown by default.
+     */
+    lab?: boolean;
 }
-export type Block<F extends string = string> = 
+/**
+ * Where a paragraph goes when the lesson is also an episode in the Android
+ * app (episode.ts). Untagged text is spoken and shown, as on the web.
+ * `figure`: about a figure, so left out of the episode and shown with the
+ * figures in the lab page. `only`: a bridge for the ear, spoken but never
+ * shown. `spoken`: checked by hand, spoken although it names something on
+ * screen. On the plain web only `only` changes anything: it is hidden.
+ */
+export type AudioTag = 'figure' | 'only' | 'spoken';
+export declare const AUDIO_TAGS: readonly AudioTag[];
 /** A paragraph of the article. */
-{
+export type TextBlock = {
     type: 'text';
     text: string;
-}
+    /** Where it goes in the episode and the lab (AudioTag). */
+    audio?: AudioTag;
+    /** What the episode says in place of `text`, for a sentence that reads badly aloud. Plain words, no markup. */
+    say?: string;
+};
+export type Block<F extends string = string> = 
+/** A paragraph of the article. */
+TextBlock
 /** The few ideas to hold on to, as a short list set apart from the article. */
  | {
     type: 'key_ideas';

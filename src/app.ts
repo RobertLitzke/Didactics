@@ -36,6 +36,9 @@ import { effortBadge } from './effort-badge';
 import { doneLine, lessonGo, lessonStatus, markToggle, progressLine } from './status';
 import { bridgeForks, type BridgeSite } from './bridges';
 import { nextLesson, treeView, type TreeBranch, type TreeNode } from './tree';
+import { nativeApp, type NativeApp } from './native';
+import { heardIn, nextInLab, readListening, syncDone, writeListening } from './listening';
+import { listenBar, listenControls } from './listen-ui';
 import type { UpdateBannerText, UpdateCheck } from './update';
 
 /** The build's commit and time, from lessonApp (didactics/vite); absent in tests. */
@@ -265,6 +268,8 @@ export function courseHome<L extends Lesson, S extends Progress>(o: {
   noun?: string;
   /** The site's bridges that join this course (bridges.ts), drawn as forks in the tree: `site` is usually the encyclopedia's data. */
   bridges?: { site: BridgeSite; course: string };
+  /** Inside the Android app (native.ts): the course's id, for Listen, the playlist and the lab queue. Null or absent on the web. */
+  app?: { native: NativeApp; course: string } | null;
 }): View {
   const path = o.lessonPath ?? '/lesson';
   const noun = o.noun ?? 'Lesson';
@@ -279,6 +284,8 @@ export function courseHome<L extends Lesson, S extends Progress>(o: {
   return (root, nav) => {
     const save = o.store.get();
     const forks = forksFor(save);
+    // Lessons heard in the Android app; always empty on the web.
+    const heard = o.app ? heardIn(readListening(), o.app.course) : new Map<string, never>();
     const started = (l: L) => !l.coming && lessonStatus(save, l) === 'started';
     const next = nextLesson(o.lessons, save);
     const name = (l: L) => `${noun} ${l.code ?? l.n}`;
@@ -297,7 +304,10 @@ export function courseHome<L extends Lesson, S extends Progress>(o: {
         state !== 'coming' ? el('div.lesson-actions', {},
           lessonGo(`#${path}/${l.id}`, standing),
           markToggle(save, l.id, o.store.update, () => nav.replace('/home')),
-          state === 'done' ? null : effortBadge(save, l)) : null);
+          state === 'done' ? null : effortBadge(save, l),
+          o.app && l.parts.length && (l as { audio?: false }).audio !== false
+            ? listenControls({ app: o.app.native, course: o.app.course, lesson: l.id, heard: heard.get(l.id), done: !!rec?.done, labHref: `#${path}/${l.id}/lab` })
+            : null) : null);
     };
     const title = [el('h1', {}, o.title), o.subtitle ? el('p.subtitle', {}, o.subtitle) : null];
     // With a hero, the title sits over the picture and the welcome is a card over its foot.
@@ -306,9 +316,15 @@ export function courseHome<L extends Lesson, S extends Progress>(o: {
       ...(hero ? [] : title),
       o.welcome ? (hero ? el('div.welcome', {}, o.welcome) : o.welcome) : null,
       releaseSlip(o.release),
+      o.app ? listenBar({
+        app: o.app.native,
+        course: o.app.course,
+        toQueue: o.lessons.filter((l) => !l.coming && l.parts.length && (l as { audio?: false }).audio !== false && !heard.has(l.id) && !save.lessons[l.id]?.done).map((l) => l.id),
+        labs: [...heard.values()].filter((h) => !h.done && !h.dropped && o.lessons.some((l) => l.id === h.lesson)).map((h) => ({ title: h.title ?? h.lesson, href: `#${path}/${h.lesson}/lab` })),
+      }) : null,
       next ? el('a.btn.btn-big', { href: `#${path}/${next.id}` }, `${started(next) ? 'Continue' : 'Start'} ${name(next).toLowerCase()}: ${next.title}`) : null,
       el('h2', {}, `${noun}s`),
-      treeView({ lessons: o.lessons, branches: o.branches ?? [], save, card, remember: o.remember, forks: forks && ((l: L) => forks(l.id)) }));
+      treeView({ lessons: o.lessons, branches: o.branches ?? [], save, card, remember: o.remember, forks: forks && ((l: L) => forks(l.id)), heard: (id) => heard.has(id) }));
     if (hero) root.append(hero);
     root.append(page);
     return keepPlace(page, `${o.remember ?? 'course'}.place`);
@@ -329,31 +345,67 @@ export function defineCourse<L extends Lesson, S extends Progress = Progress, C 
     : o.textPieces && lessonPieces({ lessons: o.lessons, figures: o.figures, noun: o.lesson?.noun, fileName: (l) => `${o.id}-${l.id}.json`, ...o.textPieces });
 
   const lessonPath = o.lessonPath ?? '/lesson';
+  // Inside the Android app, the bridge to its player (native.ts); null on the web, where nothing below changes.
+  const native = typeof window === 'undefined' ? null : nativeApp({ course: o.id, isDone: (id) => store.get().lessons[id]?.done === true });
+  const app = native && { native, course: o.id };
+  if (native) {
+    // A heard lesson finished (or marked not done) leaves (or rejoins) the lab queue.
+    const sync = () => {
+      const l = readListening();
+      const n = syncDone(l, o.id, (id) => store.get().lessons[id]?.done === true);
+      if (n !== l) writeListening(n);
+    };
+    const { set, update } = store;
+    store.set = (s) => {
+      set(s);
+      sync();
+    };
+    store.update = (change) => {
+      const r = update(change);
+      sync();
+      return r;
+    };
+    sync();
+  }
+  const catalogRoot = o.catalog ? asset(o.catalog.href) : '../';
+  const labNext = (l: L) => {
+    const n = nextInLab(readListening(), o.id, l.id);
+    if (!n) return null;
+    const href = n.course === o.id ? `#${lessonPath}/${n.lesson}/lab` : n.href ? `${catalogRoot}${n.href}/lab` : null;
+    return href ? { href, title: n.courseTitle && n.course !== o.id ? `${n.title ?? n.lesson} (${n.courseTitle})` : n.title ?? n.lesson } : null;
+  };
   // The reader's text size and look, kept for the whole site (reading.ts).
   useReading();
   const siteSettings = o.catalog ? { href: `${asset(o.catalog.href)}#settings`, label: 'Settings for every course' } : undefined;
   const naming = { title: o.title, noun: o.lesson?.noun };
   if (o.splash) showSplash(o.splash);
 
+  const lessonOptions: LessonViewOptions<L, S> = {
+    course: o.title,
+    mark: o.mark,
+    ...o.lesson,
+    lessons: o.lessons,
+    branches: o.branches,
+    lessonPath,
+    figures: o.figures,
+    store,
+    prose: o.prose,
+    // Each check question answered is kept for review.
+    answered: o.review === false ? undefined : (l, at, figure, q) => store.update((s) => ({ ...s, review: recordAnswer(s.review, l, at, figure, q, naming) })),
+    meta: app ? (l) => (l.audio === false ? null : listenControls({
+      app: app.native,
+      course: app.course,
+      lesson: l.id,
+      heard: heardIn(readListening(), app.course).get(l.id),
+      done: store.get().lessons[l.id]?.done === true,
+      labHref: `#${lessonPath}/${l.id}/lab`,
+    })) : undefined,
+  };
   const pages: CoursePage[] = [
-    { path: '/home', label: 'Home', view: o.home ?? courseHome({ ...o, store, lessonPath, remember: `${o.id}.tree`, noun: o.lesson?.noun, bridges: o.encyclopedia?.data.bridges?.length ? { site: o.encyclopedia.data, course: o.encyclopedia.course } : undefined }) },
-    {
-      path: `${lessonPath}/:id`,
-      fullScreen: true,
-      view: lessonView({
-        course: o.title,
-        mark: o.mark,
-        ...o.lesson,
-        lessons: o.lessons,
-        branches: o.branches,
-        lessonPath,
-        figures: o.figures,
-        store,
-        prose: o.prose,
-        // Each check question answered is kept for review.
-        answered: o.review === false ? undefined : (l, at, figure, q) => store.update((s) => ({ ...s, review: recordAnswer(s.review, l, at, figure, q, naming) })),
-      }),
-    },
+    { path: '/home', label: 'Home', view: o.home ?? courseHome({ ...o, store, lessonPath, remember: `${o.id}.tree`, noun: o.lesson?.noun, bridges: o.encyclopedia?.data.bridges?.length ? { site: o.encyclopedia.data, course: o.encyclopedia.course } : undefined, app }) },
+    { path: `${lessonPath}/:id`, fullScreen: true, view: lessonView(lessonOptions) },
+    // The lab page of a lesson heard in the Android app: its figures and check. Nothing on the web links here.
+    { path: `${lessonPath}/:id/lab`, fullScreen: true, view: lessonView({ ...lessonOptions, mode: 'lab', labNext }) },
     ...(o.pages ?? []),
   ];
   if (o.fieldGuide !== false) {
