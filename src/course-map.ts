@@ -431,15 +431,19 @@ export function courseMap(o: CourseMapOptions): { button: HTMLButtonElement; dra
   return { button, drawer, open, close };
 }
 
+/** A short course with no branches or bridges is all in view on its home page: no map for it. */
+export const worthAMap = (d: CourseMapData): boolean => d.lines.length > 0 || d.trunk.length > 8;
+
 /**
  * Puts the map's button in the top bar's right side, before the other
  * buttons, while a home page shows; returns what takes it away again, for
  * the view's cleanup. `page` is the home page's element, searched by
- * showInTree. Nothing happens without a top bar.
+ * showInTree. Nothing happens without a top bar, or for a course too
+ * small to need a map (worthAMap).
  */
 export function courseMapButton(page: HTMLElement, o: Omit<CourseMapOptions, 'pick'> & { pick?: CourseMapOptions['pick'] }): () => void {
   const bar = document.querySelector('.topbar .topbar-right');
-  if (!bar) return () => {};
+  if (!bar || !worthAMap(o.data())) return () => {};
   const map = courseMap({ ...o, pick: o.pick ?? ((to) => showInTree(page, to)) });
   bar.prepend(map.button);
   return () => {

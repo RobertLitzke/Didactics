@@ -8,7 +8,8 @@
   check for each lesson done, a ring for Next and, only inside the Android
   app, a speaker for a lesson heard. Tapping a lesson scrolls the home page
   to its card and opens its pill. `courseHome` adds it; a home of a course's
-  own calls `courseMapButton`. Styles in kit.css (`.cmap`), from the look's
+  own calls `courseMapButton`. A short course with no branches or bridges
+  gets no map. Styles in kit.css (`.cmap`), from the look's
   tokens, with branch colours darkened in Paper.
 - `TreeBranch` and `SiteBridge` take `short`, the name on the map;
   `BridgeCourse` takes the `icon` the encyclopedia data already carries.

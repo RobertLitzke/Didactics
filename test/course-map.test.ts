@@ -143,6 +143,10 @@ describe('course map', () => {
     expect(bar.querySelector('.topbar-right')!.firstElementChild!.className).toBe('cmap-button');
     off();
     expect(bar.querySelector('.cmap-button')).toBeNull();
+    // A short course with no branches or bridges gets none.
+    const small = courseMapData({ lessons: LESSONS.slice(0, 3), branches: [], save: emptyProgress() });
+    courseMapButton(page, { data: () => small });
+    expect(bar.querySelector('.cmap-button')).toBeNull();
     bar.remove();
   });
 });

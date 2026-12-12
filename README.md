@@ -1115,7 +1115,8 @@ title: a check for a lesson done, a ring for Next, and inside the Android
 app a speaker for a lesson heard (never on the web). A trunk lesson with two
 branches takes two rows, so the second branch bends down a row. Tapping a
 box closes the drawer and scrolls the home page to that lesson's card,
-opening its pill and flashing the card (`showInTree`).
+opening its pill and flashing the card (`showInTree`). A course of eight
+lessons or fewer with no branches or bridges gets no map (`worthAMap`).
 
 A branch's and a bridge's name on the map is its `short` (one or two words),
 or its title without a leading "The", cut to fit:
