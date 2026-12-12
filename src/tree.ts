@@ -35,6 +35,8 @@ export interface TreeLesson {
 export interface TreeBranch {
   id: string;
   title: string;
+  /** Its name on the course map (course-map.ts), one or two words. Default: the title without a leading "The". */
+  short?: string;
   /** One line on the pill: what the branch answers. */
   promise: string;
   /** The trunk lesson it forks after. */

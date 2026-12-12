@@ -1369,6 +1369,90 @@ ol:not(.tree) > .tree-bridge::before { content: none; }
 :where(html[style*="--reading-scale"]) .lesson-head .eyebrow { font-size: calc(0.68rem / var(--reading-scale)); }
 :where(html[style*="--reading-scale"]) .reading-aa { font-size: calc(1rem / var(--reading-scale)); }
 
+/* ---- The course map (course-map.ts) -------------------------------------
+   A button in the top bar of the home page and the drawer it opens: the trunk
+   as numbered stations, branches to the right, bridges dashed to the left.
+   Done is the tree's teal (its branches' own colours on a branch), Next the
+   sun, as on the tree's dots. */
+.cmap-button {
+  appearance: none; border: 0; cursor: pointer; display: grid; place-items: center; margin-right: 8px;
+  width: 38px; height: 34px; border-radius: 999px; background: var(--bg-2); color: var(--text); padding: 0;
+}
+.cmap-button[aria-expanded="true"] { box-shadow: inset 0 0 0 2px var(--sun); }
+.cmap-button:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
+.cmap-glyph { width: 22px; height: 22px; }
+.cmap-glyph-line { fill: none; stroke: currentColor; stroke-opacity: 0.7; stroke-width: 1.6; }
+.cmap-glyph-done { fill: var(--teal); }
+.cmap-glyph-open { fill: var(--bg-2); stroke: var(--sun); stroke-width: 1.4; }
+.cmap-glyph-branch { fill: var(--bg-2); stroke: var(--b-lichen); stroke-width: 1.4; }
+.cmap-shade { position: fixed; inset: 0; z-index: 30; background: rgba(12, 6, 4, 0.55); }
+.cmap {
+  position: fixed; right: 0; bottom: 0; z-index: 31; width: min(374px, 92vw); box-sizing: border-box;
+  display: flex; flex-direction: column; gap: 8px; padding: 12px 16px 12px;
+  --cmap-bg: color-mix(in oklab, var(--bg) 82%, #000); background: var(--cmap-bg); color: var(--text);
+  border-left: 1px solid color-mix(in srgb, var(--sun) 25%, transparent); box-shadow: -20px 0 40px rgba(0, 0, 0, 0.4);
+  font-size: 16px; /* drawn to fixed sizes, so it stays put while the text grows */
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cmap { animation: cmap-in 0.22s ease-out; }
+  .cmap-shade { animation: sheet-fade 0.22s ease-out; }
+}
+@keyframes cmap-in { from { transform: translateX(40px); opacity: 0; } }
+.cmap-head { display: flex; align-items: center; gap: 10px; }
+.cmap-title { margin: 0; font: 700 0.8rem/1 var(--display); letter-spacing: 0.14em; text-transform: uppercase; color: var(--sun); }
+.cmap-count { margin-left: auto; font-size: 0.75rem; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cmap-close {
+  appearance: none; border: 0; cursor: pointer; width: 32px; height: 32px; border-radius: 50%; flex: none;
+  background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--muted); font: 400 1.2rem/1 var(--font);
+}
+.cmap-body { flex: 1; overflow-y: auto; overscroll-behavior: contain; margin: 0 -4px; padding: 0 4px; }
+.cmap-svg { display: block; overflow: visible; }
+.cmap-key { display: flex; gap: 14px; align-items: center; font-size: 0.72rem; color: var(--muted); }
+.cmap-key span { display: inline-flex; gap: 5px; align-items: center; }
+.cmap-sample { width: 16px; height: 16px; overflow: visible; --line: var(--sun); }
+.cmap-sample .is-next .cmap-face { fill: var(--bg-2); }
+.cmap-sample .is-done { --line: var(--teal); }
+
+.cmap-svg, .cmap-sample { --on-line: #fff; }
+.cmap-line { --line: var(--line-c); }
+.cmap-trunk { stroke: var(--sun); stroke-opacity: 0.4; stroke-width: 4; stroke-linecap: round; }
+.cmap-trunk.is-done { stroke: var(--teal); stroke-opacity: 1; }
+.cmap-rail { fill: none; stroke: var(--line); stroke-width: 2.6; stroke-linejoin: round; stroke-linecap: round; }
+.is-bridge .cmap-rail { stroke-width: 2.2; stroke-dasharray: 4 3; stroke-linecap: butt; }
+.cmap-label { font: 700 11.5px/1 var(--font); letter-spacing: 0.03em; fill: var(--line); }
+.is-bridge .cmap-label { font-size: 10.5px; font-weight: 600; }
+.cmap-icon { clip-path: inset(0 round 4px); }
+/* Trunk stations: open ones in the sun's outline, done ones teal. */
+.cmap-svg > .cmap-box { --line: var(--sun); }
+.cmap-svg > .cmap-box.is-done { --line: var(--teal); }
+.cmap-box[role="button"] { cursor: pointer; }
+.cmap-box:focus { outline: none; }
+.cmap-box:focus-visible .cmap-face { stroke: var(--text); stroke-width: 2.4; }
+.cmap-hit { fill: transparent; }
+.cmap-face { fill: var(--cmap-bg); stroke: var(--line); stroke-width: 1.5; }
+.cmap-line .cmap-face { stroke-width: 1.4; }
+.cmap-box.is-open .cmap-face { stroke-opacity: 0.6; }
+.cmap-box.is-done .cmap-face { fill: var(--line); }
+.cmap-box.is-next .cmap-face { fill: var(--bg-2); stroke: var(--sun); }
+.cmap-box.is-coming { opacity: 0.4; }
+.cmap-box.is-coming .cmap-face { stroke-dasharray: 2 2; }
+.is-bridge .cmap-box:not(.is-done) .cmap-face { stroke-dasharray: 3 2.4; }
+.cmap-ring { fill: none; stroke: var(--sun); stroke-opacity: 0.45; stroke-width: 2; }
+.cmap-check { fill: none; stroke: var(--on-line); stroke-linecap: round; stroke-linejoin: round; }
+.cmap-line .cmap-check { stroke: color-mix(in oklab, var(--bg) 70%, #000); }
+.cmap-speaker-body { fill: var(--line); }
+.cmap-wave { fill: none; stroke: var(--line); stroke-linecap: round; }
+.cmap-num { font-family: var(--font); font-weight: 700; text-anchor: middle; fill: var(--line); }
+.cmap-box.is-next .cmap-num { fill: var(--text); }
+.cmap-box.is-open .cmap-num { fill-opacity: 0.85; }
+/* The card the map scrolled to, for a moment. */
+/* On the light page: a lighter drawer, and the branches' colours darkened, as on their pills. */
+[data-look="paper"] .cmap { --cmap-bg: var(--bg); box-shadow: -12px 0 30px rgba(0, 0, 0, 0.18); }
+[data-look="paper"] .cmap-line { --line: color-mix(in oklab, var(--line-c) 68%, #000); }
+[data-look="paper"] .cmap-shade { background: rgba(40, 30, 20, 0.3); }
+.tree-node.is-flash > .tree-card { animation: cmap-flash 1.6s ease-out; border-radius: var(--radius, 14px); }
+@keyframes cmap-flash { 0%, 35% { box-shadow: 0 0 0 3px var(--sun); } 100% { box-shadow: 0 0 0 3px transparent; } }
+
 /* ---- The looks ---------------------------------------------------------
    Course is the course's own palette, untouched. Paper and Night shift the
    surfaces and ink and keep the accents' hues: mixing a colour with black or

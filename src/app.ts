@@ -34,7 +34,8 @@ import { createStore, type Store } from './store';
 import { keepPlace } from './place';
 import { effortBadge } from './effort-badge';
 import { doneLine, lessonGo, lessonStatus, markToggle, progressLine } from './status';
-import { bridgeForks, type BridgeSite } from './bridges';
+import { bridgeForks, bridgesHere, type BridgeSite } from './bridges';
+import { courseMapButton, courseMapData } from './course-map';
 import { nextLesson, treeView, type TreeBranch, type TreeNode } from './tree';
 import { nativeApp, type NativeApp } from './native';
 import { heardIn, nextInLab, readListening, syncDone, writeListening } from './listening';
@@ -327,7 +328,27 @@ export function courseHome<L extends Lesson, S extends Progress>(o: {
       treeView({ lessons: o.lessons, branches: o.branches ?? [], save, card, remember: o.remember, forks: forks && ((l: L) => forks(l.id)), heard: (id) => heard.has(id) }));
     if (hero) root.append(hero);
     root.append(page);
-    return keepPlace(page, `${o.remember ?? 'course'}.place`);
+    // The course map in the top bar, read afresh each time it opens.
+    const unmap = courseMapButton(page, {
+      noun,
+      listening: !!o.app,
+      data: () => {
+        const now = o.store.get();
+        return courseMapData({
+          lessons: o.lessons,
+          branches: o.branches ?? [],
+          save: now,
+          heard: (id) => heard.has(id),
+          bridges: o.bridges && bridgesHere(o.bridges.site, o.bridges.course, (id) => passed(now, id)),
+          site: o.bridges?.site,
+        });
+      },
+    });
+    const unplace = keepPlace(page, `${o.remember ?? 'course'}.place`);
+    return () => {
+      unmap();
+      unplace();
+    };
   };
 }
 

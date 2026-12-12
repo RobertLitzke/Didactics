@@ -33,6 +33,8 @@ export interface BridgeLesson {
 export interface SiteBridge {
   id: string;
   title: string;
+  /** Its name on the course map (course-map.ts), one or two words. Default: the title without a leading "The". */
+  short?: string;
   /** The two courses it joins, by folder. */
   between: readonly [string, string] | readonly string[];
   /** A sentence on what it covers. */
@@ -52,6 +54,8 @@ export interface BridgeCourse {
   save?: string;
   /** Where its lessons are, if not /lesson. */
   lessonPath?: string;
+  /** Its icon, relative to its folder (course.json "icon" without "public/"). */
+  icon?: string;
   /** Its written lessons' titles, by id. */
   lessons: Record<string, string>;
 }

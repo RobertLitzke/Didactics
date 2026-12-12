@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.47.0 (2026-12-12)
+
+- The course map (`course-map`): a button in the top bar of a course's home
+  page opens a drawer with the whole tree drawn small, trunk as numbered
+  stations, branches to the right and bridges dashed to the left, with a
+  check for each lesson done, a ring for Next and, only inside the Android
+  app, a speaker for a lesson heard. Tapping a lesson scrolls the home page
+  to its card and opens its pill. `courseHome` adds it; a home of a course's
+  own calls `courseMapButton`. Styles in kit.css (`.cmap`), from the look's
+  tokens, with branch colours darkened in Paper.
+- `TreeBranch` and `SiteBridge` take `short`, the name on the map;
+  `BridgeCourse` takes the `icon` the encyclopedia data already carries.
+
 ## 0.46.0 (2026-12-09)
 
 - Pills (`pills` in `figure`, and in `courseKit`): a row of pills, one

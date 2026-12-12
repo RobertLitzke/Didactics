@@ -1105,6 +1105,39 @@ captions, tasks), 2 minutes for each live figure (a lab), half a minute for
 each still and 2 for each quiz, kept per part. `courseHome` adds the badge by
 itself; a course drawing its own cards calls `effortBadge`.
 
+### The course map
+
+`course-map` draws the whole tree small, in a drawer opened from a button in
+the top bar of the home page. The trunk runs down as numbered stations;
+each branch leaves to the right as a line of small boxes in its colour, and
+each bridge to the left, dashed, ending in its course's icon. A box has no
+title: a check for a lesson done, a ring for Next, and inside the Android
+app a speaker for a lesson heard (never on the web). A trunk lesson with two
+branches takes two rows, so the second branch bends down a row. Tapping a
+box closes the drawer and scrolls the home page to that lesson's card,
+opening its pill and flashing the card (`showInTree`).
+
+A branch's and a bridge's name on the map is its `short` (one or two words),
+or its title without a leading "The", cut to fit:
+
+```ts
+{ id: 'floods', title: 'The ice age floods', short: 'Floods', from: 'kettles', ... }
+```
+
+`courseHome` adds the map by itself. A home page of a course's own that
+draws a `treeView` adds it in its view and returns the cleanup:
+
+```ts
+const unmap = courseMapButton(page, {
+  data: () => courseMapData({ lessons, branches, save: getSave(), bridges: bridgesHere(site, 'clouds', passedNow), site }),
+});
+return () => { unmap(); unplace(); };
+```
+
+`courseMapData` reads the tree's states, `courseMapLayout` places everything
+(numbers only, for tests) and `courseMapSvg` draws it; `courseMap` is the
+button and drawer with no top bar of its own.
+
 ### Bridges between courses
 
 A bridge is a short course that joins two courses on a site. It shows in
