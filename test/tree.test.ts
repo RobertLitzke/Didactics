@@ -47,7 +47,7 @@ describe('lesson tree', () => {
   });
 
   it('marks a lesson done without a score, and not done again from the top', () => {
-    const save = markDone(emptyProgress(), 'b', new Date(0));
+    const save = markDone(emptyProgress(), 'b', new Date(1970, 0, 1));
     expect(save.lessons.b).toEqual({ done: true, best: 0, of: 0, finishedAt: '1970-01-01' });
     expect(state(save)).toMatchObject({ a: 'next', b: 'done', c: 'open' });
     // Done already: the record and its score stay.

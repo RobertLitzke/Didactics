@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.48.0 (2026-12-13)
+
+- Days in a row (`streak`): `streak(days, today?)` counts the days running,
+  up to today or yesterday, with a lesson finished; `finishDays` reads them
+  from a save's lessons, `localDay` and `dayBefore` handle the days. For the
+  progress overview on the Courses front page.
+- `finishLesson` writes `finishedAt` as the reader's own calendar day
+  (`localDay`) instead of the UTC day. The field keeps its shape, so saves
+  need no migration; days written before stay as they were.
+
 ## 0.47.0 (2026-12-12)
 
 - The course map (`course-map`): a button in the top bar of a course's home

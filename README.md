@@ -38,7 +38,7 @@ example:
   after importing it.
 
 Each module can be used without the others above it. `dom`, `rng`, `store`,
-`units`, `resume`, `blocks`, `asset`, `offline`, `sqlite` and `vite` import
+`units`, `resume`, `streak`, `blocks`, `asset`, `offline`, `sqlite` and `vite` import
 nothing from the rest; `course` only `blocks`; `quiz` only `rng`; `srs` only ts-fsrs; `anki` only `srs` and `sqlite`; `router`, `ui`, `shell`, `draw`, `footnote`,
 `splash`, `update` and `overflow` only `dom`. The lesson player (`lesson`) is the one
 that brings the most together.
@@ -149,6 +149,7 @@ pin back before committing.
 | `kit` | `courseKit(COL)`: a course's `slider` and `prose` coloured by its palette's keys, and `tint(hex, alpha)` |
 | **Lessons** | |
 | `progress` | The shared save fields (`Progress`): lessons done, best scores, units, review, and lessons left part way. Also `emptyProgress`, `migrateProgress`, `finishLesson`, `markDone`, `markNotDone`, `skipLesson`, `passed`, `moveLesson` |
+| `streak` | Days in a row with a lesson finished, for a home page or a site's front page: `streak(days, today?)`, `finishDays(save.lessons)`, `localDay(date)`, `dayBefore(day)` |
 | `progress-code` | A short code for which lessons are done, to carry to another device: `progressCode`, `readProgressCode`, `applyDone`, `cleanCode`, `codeProblem` |
 | `blocks` | The typed blocks of a lesson's JSON (`text`, `key_ideas`, `interactive_diagram`, `diagram`, `quiz`), `isDiagram`, `lessonShapeProblems`; the reference file's (`RefBlock`, `RefSection`, `referenceShapeProblems`) |
 | `lesson` | The lesson JSON types, `prose(text, palette, notes?)`, `lessonView(options)` (the lesson player and its summary), `lessonTexts()`, `lessonProblems()` for content tests, `diagramType(factory)` |
@@ -1138,6 +1139,20 @@ return () => { unmap(); unplace(); };
 `courseMapData` reads the tree's states, `courseMapLayout` places everything
 (numbers only, for tests) and `courseMapSvg` draws it; `courseMap` is the
 button and drawer with no top bar of its own.
+
+### Days in a row
+
+`streak` counts the days running, up to today, on which a lesson was first
+finished. It reads each lesson's `finishedAt`, which since 0.48.0 is the
+reader's own calendar day (before, the UTC day, so an evening lesson in
+America could land on the next day). A streak still stands on a day with no
+lesson finished yet, and ends once a whole day passes without one. Days from
+several courses' saves can go in together:
+
+```ts
+import { finishDays, streak } from 'didactics/streak';
+const days = streak(saves.flatMap((s) => finishDays(s.lessons))); // 3: yesterday, the day before, and today
+```
 
 ### Bridges between courses
 

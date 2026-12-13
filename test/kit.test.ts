@@ -38,8 +38,8 @@ describe('Didactics', () => {
 
   it('migrates junk to an empty save and keeps the best score', () => {
     expect(migrateProgress('x')).toEqual(emptyProgress());
-    const once = finishLesson(emptyProgress(), 'a', 3, 4, new Date('2026-01-02'));
-    const worse = finishLesson(once, 'a', 1, 4, new Date('2026-02-02'));
+    const once = finishLesson(emptyProgress(), 'a', 3, 4, new Date(2026, 0, 2));
+    const worse = finishLesson(once, 'a', 1, 4, new Date(2026, 1, 2));
     expect(worse.lessons.a).toEqual({ done: true, best: 3, of: 4, finishedAt: '2026-01-02' });
     expect(migrateProgress(JSON.parse(JSON.stringify(worse)))).toEqual(worse);
   });

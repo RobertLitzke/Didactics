@@ -3,6 +3,7 @@
 // after migrateProgress has done these.
 
 import { emptyResume, migrateResume, type LessonResume } from './resume';
+import { localDay } from './streak';
 import { migrateCollection, type Collection } from './srs';
 import type { Units } from './units';
 
@@ -13,7 +14,7 @@ export interface LessonRecord {
   /** Best check score, as right answers out of `of`. */
   best: number;
   of: number;
-  /** ISO date of the first time it was finished. */
+  /** The day it was first finished, "YYYY-MM-DD": the reader's own calendar day since 0.48.0, the UTC day before. */
   finishedAt?: string;
   /** Set aside without being done: it counts as passed for what comes next, and can still be started. */
   skipped?: boolean;
@@ -161,7 +162,7 @@ export function finishLesson<S extends Progress>(save: S, id: string, right: num
         done: true,
         best: better ? right : prev.best,
         of: better ? of : prev.of,
-        finishedAt: prev?.finishedAt ?? now.toISOString().slice(0, 10),
+        finishedAt: prev?.finishedAt ?? localDay(now),
       },
     },
   };
