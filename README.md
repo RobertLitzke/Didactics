@@ -451,7 +451,7 @@ keep its own figure code for the simulations that need it:
 | `compare` | `interactive_diagram` | `seen` | wipes between two pictures of one view, by slider or drag; or steps through three or more, with Play |
 | `timeline-live` | `interactive_diagram` | `end`, `order` | plays through time, each event told as it is passed; or, with `order`, taps the events from earliest to latest and each goes on the line |
 | `scale-guess` | `interactive_diagram` | `guess` | picks the size of a hidden bar before it is drawn, marked right or wrong |
-| `groups` | `interactive_diagram` | `sorted` | sorts things into two to four groups, one at a time, each ticked or crossed with why |
+| `groups` | `interactive_diagram` | `sorted` | sorts things into two to four groups, one at a time, each ticked or crossed with why; the thing to sort has the ask and its buttons right under it, and the columns come below the text |
 | `id-key` | `interactive_diagram` | `keyed`, `every` | walks a key of paired choices to a name; with `specimens`, keys out each in turn. With `features` and `taxa` in place of `root`, a key entered anywhere: ticks features in any order until one candidate is left |
 | `id-drill` | `quiz` | | names what each picture shows from a few names; every answer joins the review deck, like the end check's |
 | `clue-board` | `interactive_diagram` | `clues` | one step at a time: with `guess`, picks the survivor first; then one button shows the clues in turn, each crossing out the ideas it rules out, with the steps marked across the top and the clues still to come as dashed rows |

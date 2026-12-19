@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.48.1 (2026-12-19)
+
+- `groups` sort figure: the ask and its buttons now sit right under the
+  thing being sorted, with the text box after them and the group columns
+  last, so a phone no longer shows empty columns between the thing and the
+  choice. The columns are a second drawing; options and saves are unchanged.
+
 ## 0.48.0 (2026-12-13)
 
 - Days in a row (`streak`): `streak(days, today?)` counts the days running,

@@ -226,6 +226,12 @@ describe('live charts', () => {
     expect(await settled(h.done)).toBe(true);
   });
 
+  it('groups: the ask and its buttons sit right under the card, the columns below the text', () => {
+    const h = build('groups', 'sorted');
+    const kids = [...h.node.children].map((c) => (c.matches('svg') ? 'svg' : c.className.toString()));
+    expect(kids.filter((k) => k !== 'fig-credits')).toEqual(['svg', 'fig-controls', 'fig-text', 'svg']);
+  });
+
   it('groups: a long sentence wraps on the card and in its column, inside the figure', () => {
     const long = 'Capital punishment is wrong because it is wrong for the state to put people to death, so the state should never do it';
     const h = build('groups', 'sorted', { groups: [{ name: 'Straw man' }, { name: 'Ad hominem' }, { name: 'False dilemma' }, { name: 'Begging the question' }], items: [{ name: long, group: 3 }] });

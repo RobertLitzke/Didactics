@@ -782,10 +782,14 @@ function groups(env: Env): FigureFactory {
     const headY = picH + 16;
     const listY = headY + headLines * lineHeight('note') + 10;
     const H = listY + most * rowH + 8;
-    const f = frame(W, H, o.textLines ?? 3);
+    // Two drawings: the card on top, then the ask and its buttons right under it, then the text
+    // box, then the columns. The columns keep the drawing's coordinates through their viewBox.
+    const f = frame(W, picH, o.textLines ?? 3);
+    const colsSvg = svg('svg', { viewBox: `0 ${picH} ${W} ${H - picH}`, class: 'fig-svg', role: 'img', 'aria-label': `The groups: ${o.groups.map((g) => g.name).join(', ')}` }) as SVGSVGElement;
     const top = svg('g');
     const cols = svg('g');
-    f.svg.append(top, cols);
+    f.svg.append(top);
+    colsSvg.append(cols);
     const credits = creditSlot(f.svg);
     const color = (g: number) => k.color(o.groups[g].color, g);
 
@@ -854,6 +858,9 @@ function groups(env: Env): FigureFactory {
       if (picks.length === order.length) t.done();
     }
     f.controls.append(el('p.fig-ask', {}, o.ask ?? 'Which group?'), el('div.chips.fig-row', {}, buttons));
+    const box = f.readout.parentElement!;
+    f.controls.after(box);
+    box.after(colsSvg);
     draw();
     if (picks.length < order.length) f.readout.textContent = `${order.length - picks.length} to sort. Pick the group for the one on top.`;
     return f.node;
