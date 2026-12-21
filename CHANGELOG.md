@@ -7,6 +7,8 @@
   instead of only its foot, and the title's middle sits 37.5% down the
   picture at every width (it was a fixed 150px up from the foot on a
   desktop, which put it over the scene on a wide screen).
+- The hero's title tops out at 5.75rem (was 7rem) and grows with 8vw
+  (was 10vw), so a long title no longer spans a laptop's whole picture.
 
 ## 0.48.1 (2026-12-19)
 
