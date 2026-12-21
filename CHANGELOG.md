@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.48.2 (2026-12-21)
+
+- Course home hero (`.course-hero`): the picture grows with a wide window,
+  up to 640px tall, so a desktop sees nearly all of a 1440 by 520 drawing
+  instead of only its foot, and the title's middle sits 37.5% down the
+  picture at every width (it was a fixed 150px up from the foot on a
+  desktop, which put it over the scene on a wide screen).
+
 ## 0.48.1 (2026-12-19)
 
 - `groups` sort figure: the ask and its buttons now sit right under the

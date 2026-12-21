@@ -1075,21 +1075,23 @@ ol:not(.tree) > .tree-bridge::before { content: none; }
 /* With `hero`: the picture across the top (a `.scene` SVG), the title over its
    upper half in the heading face with a hard shadow, and the welcome as a
    card over its foot. A course sets `--hero-text` and `--hero-shadow`. */
-.course-hero { position: relative; overflow: hidden; }
-.course-hero .scene { display: block; width: 100%; height: min(60vh, 500px); }
+/* The picture is drawn 1440 by 520 and sliced to fit (xMidYMax). It grows with a wide window, up to
+   640px, so a desktop sees nearly all of it; the title's middle sits 37.5% down, over the calm top
+   of the picture, at every width. */
+.course-hero { position: relative; overflow: hidden; --hero-h: min(60vh, max(500px, min(36.1vw, 640px))); }
+.course-hero .scene { display: block; width: 100%; height: var(--hero-h); }
 .course-hero-text {
   position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
-  text-align: center; padding: 0 20px 24%; pointer-events: none;
+  text-align: center; padding: 0 20px calc(var(--hero-h) * 0.25); pointer-events: none;
 }
 .course-hero-text h1 {
-  margin: 0; font-size: clamp(3.4rem, 10vw, 7rem); line-height: 0.95;
+  margin: 0; font-size: clamp(3.4rem, 8vw, 5.75rem); line-height: 0.95;
   color: var(--hero-text, var(--text)); text-shadow: 4px 4px 0 var(--hero-shadow, rgba(0, 0, 0, 0.6));
 }
 .course-hero-text .subtitle {
   margin: 12px 0 0; font: italic 500 clamp(1.1rem, 2.6vw, 1.7rem)/1.25 var(--head); font-variation-settings: var(--head-settings);
   color: var(--hero-text, var(--text)); text-shadow: 2px 2px 0 var(--hero-shadow, rgba(0, 0, 0, 0.6)); max-width: 24em;
 }
-@media (min-width: 700px) { .course-hero-text { padding-bottom: 150px; } }
 .course-home.has-hero { position: relative; margin-top: -70px; }
 .course-home.has-hero .welcome {
   background: var(--panel); color: var(--ink); border-radius: var(--radius); padding: 16px 18px; margin-bottom: 12px;

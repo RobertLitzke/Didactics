@@ -938,7 +938,10 @@ defineCourse({
 fixedUnits }` to change that, or `save: { store, empty }` to hand in
 your own), the top bar with its page menu, a home page with the lessons as a
 tree (`branches` for forks, `welcome` for words under the title, `hero` for a
-picture across the top with the title over it), the lesson
+picture across the top with the title over it: draw it 1440 by 520 with
+`preserveAspectRatio="xMidYMax slice"`; a phone sees about the middle 430,
+the title's middle sits 37.5% down at every width, so keep the top middle calm
+and put the detail low and at the sides), the lesson
 player at `/lesson/:id` (`lessonPath` to change it; `lesson: { hero, intro,
 noun, countComing }` for its other options), Settings, the update
 banner in a build, and the overflow strip in dev. It returns `{ store, empty,
