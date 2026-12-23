@@ -97,4 +97,5 @@ either repo (the Courses repo's copies point here):
 
 - `new-lesson`: write a lesson into a course and take it through the pipeline
 - `new-figure`: add a live figure, a still or a chart to a lesson
+- `redraw-figures`: redesign the figures of an existing course, with a review against the originals
 - `pick-images`: find, license and record photos for a lesson
