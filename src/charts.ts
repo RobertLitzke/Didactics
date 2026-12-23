@@ -56,6 +56,8 @@ const W = 400;
 export interface Framing {
   title?: string;
   note?: string;
+  /** What the colors mean, in a row under the title: one entry for each color used. */
+  key?: { color: string; label: string }[];
 }
 
 /** What a scale comparison's values are, for showing them in the reader's units. */
@@ -139,12 +141,14 @@ export interface PlateOptions extends Framing {
 
 // ---- Text --------------------------------------------------------------------
 
-const SIZE = { normal: 11, note: 10, small: 9 } as const;
+/** `text`, `sub` and `fine` are the still charts' sizes, read at a phone's width; the live charts are still laid out for the smaller three. */
+const SIZE = { normal: 11, note: 10, small: 9, title: 15, text: 13, sub: 12.4, fine: 11.6 } as const;
 export type Size = keyof typeof SIZE;
 
 /** About how wide a run of text is: system fonts average a little over half their size. */
 export function textWidth(text: string, size: Size, bold = false): number {
-  return text.length * SIZE[size] * (bold ? 0.6 : 0.55);
+  const still = size === 'text' || size === 'sub' || size === 'fine';
+  return text.length * SIZE[size] * (still ? (bold ? 0.585 : 0.53) : bold ? 0.6 : 0.55);
 }
 
 /** Lines of at most `width` units, broken between words. */
@@ -166,8 +170,16 @@ export const lineHeight = (size: Size) => Math.round(SIZE[size] * 1.25);
 
 /** Lines of text, the first baseline at y. */
 export function block(x: number, y: number, lines: string[], size: Size, style: { bold?: boolean; soft?: boolean; anchor?: 'middle' | 'end'; fill?: string } = {}): SVGElement[] {
-  const s = size === 'normal' ? undefined : size;
-  return lines.map((t, i) => label(x, y + i * lineHeight(size), t, { size: s, ...style }));
+  if (size === 'normal' || size === 'note' || size === 'small') {
+    const s = size === 'normal' ? undefined : size;
+    return lines.map((t, i) => label(x, y + i * lineHeight(size), t, { size: s, ...style }));
+  }
+  return lines.map((t, i) => {
+    const e = label(x, y + i * lineHeight(size), t, style);
+    e.style.fontSize = `${SIZE[size]}px`;
+    if (size === 'title') e.style.cssText = `font: 700 ${SIZE.title}px var(--head, var(--font))`;
+    return e;
+  });
 }
 
 // ---- Shared ------------------------------------------------------------------
@@ -195,24 +207,62 @@ export function kit(palette: Readonly<Record<string, string>>): Kit {
   };
 }
 
+/** The ground every still chart stands on: warm paper, a little darker at the foot, with a film of grain. */
+const GROUND = ['#fbf1dc', '#f1e0c6'] as const;
+let grainTile: string | undefined;
+/** One small square of grain, painted once and laid as a background; nothing where there is no canvas. */
+function grain(): string {
+  if (grainTile !== undefined) return grainTile;
+  grainTile = '';
+  const c = typeof document === 'undefined' ? null : document.createElement('canvas');
+  const g = c?.getContext?.('2d');
+  if (!c || !g?.createImageData) return grainTile;
+  c.width = c.height = 160;
+  const im = g.createImageData(160, 160);
+  let seed = 77;
+  const rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < im.data.length; i += 4) {
+    const v = rng() + rng() - 1;
+    const up = v > 0 ? 255 : 0;
+    im.data.set([up, up * 0.95, up * 0.85, Math.abs(v) ** 1.5 * (v > 0 ? 17 : 31)], i);
+  }
+  g.putImageData(im, 0, 0);
+  grainTile = `url(${c.toDataURL()}), `;
+  return grainTile;
+}
+
 /** The drawing, its title on top, its note underneath; `draw` lays out from `top` and returns where it ended. */
 function chart(k: Kit, o: Framing, draw: (s: SVGSVGElement, top: number) => number, alt?: string): FigureHandle {
   const s = svg('svg') as SVGSVGElement;
   let y = 8;
-  const title = o.title ? wrap(o.title, W - 16, 'normal', true) : [];
+  const title = o.title ? wrap(o.title, W - 24, 'title', true) : [];
   if (title.length) {
-    s.append(...block(W / 2, y + 12, title, 'normal', { bold: true, anchor: 'middle' }));
-    y += 6 + title.length * lineHeight('normal');
+    s.append(...block(12, y + 15, title, 'title', { bold: true, fill: k.ink }));
+    y += 6 + title.length * lineHeight('title');
+  }
+  if (o.key?.length) {
+    let x = 12;
+    o.key.forEach((e, i) => {
+      const w = 26 + textWidth(e.label, 'sub');
+      if (x > 12 && x + w > W - 8) [x, y] = [12, y + 18];
+      s.append(svg('circle', { cx: x + 5, cy: y + 10, r: 5, fill: k.color(e.color, i) }), ...block(x + 15, y + 14, [e.label], 'sub', { fill: k.ink }));
+      x += w + 6;
+    });
+    y += 22;
   }
   y = draw(s, y + 6);
   if (o.note) {
-    const lines = wrap(o.note, W - 16, 'note');
-    s.append(...block(8, y + 14, lines, 'note', { soft: true }));
-    y += 6 + lines.length * lineHeight('note');
+    const lines = wrap(o.note, W - 24, 'fine');
+    s.append(...block(12, y + 15, lines, 'fine', { soft: true }));
+    y += 6 + lines.length * lineHeight('fine');
   }
-  const h = Math.ceil(y + 8);
+  const h = Math.ceil(y + 10);
   const d = still(W, h);
-  d.svg.append(svg('rect', { x: 0, y: 0, width: W, height: h, fill: k.paper }), ...Array.from(s.childNodes));
+  d.svg.classList.add('fig-chart');
+  d.svg.style.background = `${grain()}linear-gradient(${GROUND[0]}, ${GROUND[1]})`;
+  // One grain to a device pixel.
+  if (grain()) d.svg.style.backgroundSize = `${160 / Math.min(2, globalThis.devicePixelRatio || 1)}px, auto`;
+  d.svg.append(...Array.from(s.childNodes));
   if (alt) d.svg.setAttribute('aria-label', alt);
   return { node: d.node };
 }
@@ -236,6 +286,7 @@ export const isNum = (v: unknown): v is number => typeof v === 'number' && Numbe
 export function framing(o: Record<string, unknown>): string[] {
   const out: string[] = [];
   for (const k of ['title', 'note'] as const) if (o[k] !== undefined && !isStr(o[k])) out.push(`"${k}" should be text`);
+  if (o.key !== undefined && !(Array.isArray(o.key) && o.key.every((e) => isStr(e?.color) && isStr(e?.label)))) out.push('"key" should be a list of { "color", "label" }');
   return out;
 }
 
@@ -268,14 +319,14 @@ export function sayValue(v: number, o: ScaleOptions, units: Units): string {
 export function drawScale(k: Kit, units: Units, o: ScaleOptions): FigureHandle {
   return chart(k, o, (s, top) => {
     const says = o.items.map((it) => it.says ?? sayValue(it.value, o, units));
-    const labels = o.items.map((it) => wrap(it.label, 150, 'note', it.bold));
-    const labelW = Math.min(150, Math.max(...labels.flatMap((ls, i) => ls.map((t) => textWidth(t, 'note', o.items[i].bold) + 2))));
-    const x0 = 8 + labelW + 8;
-    const room = W - x0 - Math.max(...says.map((t) => textWidth(t, 'note', true))) - 20;
+    const labels = o.items.map((it) => wrap(it.label, 138, 'sub', it.bold));
+    const labelW = Math.min(138, Math.max(...labels.flatMap((ls, i) => ls.map((t) => textWidth(t, 'sub', o.items[i].bold) + 2))));
+    const x0 = 12 + labelW + 8;
+    const room = W - x0 - Math.max(...says.map((t) => textWidth(t, 'sub', true))) - 16;
     const values = o.items.map((it) => it.value);
     const hi = Math.max(...values);
     let len: (v: number) => number;
-    let ticks: number[] = [];
+    const ticks: number[] = [];
     if (o.log) {
       const lo = 10 ** Math.floor(Math.log10(Math.min(...values)));
       const top10 = 10 ** Math.ceil(Math.log10(hi));
@@ -283,29 +334,33 @@ export function drawScale(k: Kit, units: Units, o: ScaleOptions): FigureHandle {
       for (let t = lo; t <= top10 * 1.0001; t *= 10) ticks.push(t);
     } else len = (v) => (hi > 0 ? (Math.max(0, v) / hi) * room : 0);
     let y = top;
+    const bars: SVGElement[] = [];
     o.items.forEach((it, i) => {
-      const rowH = Math.max(26, labels[i].length * lineHeight('note') + 10);
+      const rowH = Math.max(29, labels[i].length * lineHeight('sub') + 10);
       const c = k.color(it.color, i);
       const w = Math.max(3, len(it.value));
       const mid = y + rowH / 2;
-      const first = mid + 3.5 - ((labels[i].length - 1) * lineHeight('note')) / 2;
-      s.append(
-        ...block(x0 - 8, first, labels[i], 'note', { anchor: 'end', bold: it.bold, fill: it.color && it.bold ? c : undefined }),
-        svg('rect', { x: x0, y: mid - 8, width: w, height: 16, rx: 2, fill: c }),
-        label(x0 + w + 6, mid + 3.5, says[i], { size: 'note', bold: true }),
+      const first = mid + 4 - ((labels[i].length - 1) * lineHeight('sub')) / 2;
+      bars.push(
+        ...block(x0 - 8, first, labels[i], 'sub', { anchor: 'end', bold: it.bold, fill: it.color && it.bold ? c : k.ink }),
+        svg('path', { d: `M${x0} ${mid - 10}h${(w - 3).toFixed(1)}q3 0 3 3v14q0 3 -3 3h-${(w - 3).toFixed(1)}z`, fill: c }),
+        ...block(x0 + w + 6, mid + 4, [says[i]], 'sub', { bold: true, fill: k.ink }),
       );
       y += rowH;
     });
-    if (ticks.length) {
-      s.append(line(x0, y + 4, x0 + room, y + 4, k.soft, 1));
-      for (const t of ticks) {
-        const x = x0 + len(t);
-        s.append(line(x, y + 1, x, y + 7, k.soft, 1), label(x, y + 18, sayValue(t, o, units), { size: 'small', soft: true, anchor: 'middle' }));
-        s.append(line(x, top, x, y, k.grid, 1));
-      }
-      y += 22;
+    // On a log axis a mark is left out where its words would run into the last one's.
+    let free = -Infinity;
+    for (const t of ticks) {
+      const x = x0 + len(t);
+      s.append(line(x, top, x, y + 4, k.grid, 1));
+      const words = sayValue(t, o, units);
+      const half = textWidth(words, 'fine') / 2;
+      if (x - half < free) continue;
+      free = x + half + 6;
+      s.append(...block(x, y + 18, [words], 'fine', { soft: true, anchor: 'middle' }));
     }
-    return y;
+    s.append(...bars, line(x0, top, x0, y, k.soft, 1.4));
+    return ticks.length ? y + 22 : y;
   });
 }
 
@@ -336,44 +391,92 @@ export function sayWhen(e: TimelineEvent, o: TimelineOptions): string {
   return `${say(e.at)}${e.to !== undefined && e.to !== e.at ? `–${say(e.to)}` : ''}${o.unit ? ` ${o.unit}` : ''}`;
 }
 
+/** Where to put rows of given heights so each is as near as can be to where it wants to be and none overlap. */
+function settle(want: number[], heights: number[], top: number): number[] {
+  // Rows that would overlap move as one block, centred on what its rows want.
+  const blocks: { from: number; n: number; sum: number }[] = [];
+  const before = heights.map((_, i) => heights.slice(0, i).reduce((a, b) => a + b, 0));
+  const place = (b: { n: number; sum: number }) => Math.max(top, b.sum / b.n);
+  want.forEach((w, i) => {
+    blocks.push({ from: i, n: 1, sum: w - before[i] });
+    while (blocks.length > 1 && place(blocks[blocks.length - 2]) > place(blocks[blocks.length - 1])) {
+      const last = blocks.pop()!;
+      const to = blocks[blocks.length - 1];
+      to.n += last.n;
+      to.sum += last.sum;
+    }
+  });
+  return blocks.flatMap((b) => Array.from({ length: b.n }, (_, i) => place(b) + before[b.from + i]));
+}
+
+/** Round times to mark on the axis: three to seven of them. */
+function marks(from: number, to: number): number[] {
+  const rough = (to - from) / 6;
+  const ten = 10 ** Math.floor(Math.log10(rough));
+  const step = [1, 2, 5, 10].map((m) => m * ten).find((m) => m >= rough)!;
+  const out: number[] = [];
+  for (let t = Math.ceil(from / step - 1e-9) * step; t <= to + step * 1e-6; t += step) out.push(Number(t.toPrecision(10)));
+  return out;
+}
+
 function drawTimeline(k: Kit, _units: Units, o: TimelineOptions): FigureHandle {
   return chart(k, o, (s, top) => {
     const events = [...o.events].sort((a, b) => a.at - b.at);
     const whens = events.map((e) => sayWhen(e, o));
-    const axis = Math.min(140, Math.max(...whens.map((t) => textWidth(t, 'note', true))) + 20);
-    const textX = axis + 16;
-    const lines = events.map((e) => wrap(e.label, W - textX - 8, 'normal', e.bold));
-    const heights = lines.map((l) => l.length * lineHeight('normal') + 8);
     const from = events[0].at;
     const to = Math.max(...events.map((e) => e.to ?? e.at));
-    // The axis is long enough that the events, set by time, have room on average.
-    const length = Math.max(160, heights.reduce((a, b) => a + b, 0) * 1.2);
-    const yOf = (t: number) => top + 8 + (o.spacing === 'even' || to === from ? 0 : ((t - from) / (to - from)) * length);
-    // Where each event's words go: at its time, or pushed down off the one above.
-    const at: number[] = [];
-    events.forEach((e, i) => {
-      const want = o.spacing === 'even' ? top + 8 + heights.slice(0, i).reduce((a, b) => a + b, 0) : yOf(e.at);
-      at.push(i ? Math.max(want, at[i - 1] + heights[i - 1]) : want);
+    const even = o.spacing === 'even' || to === from;
+    // Marks on the axis, when its numbers are ones a reader knows: a unit, plain years, or dates that show as they are.
+    const known = !even && (!!o.unit || events.some((e) => !e.when) || (from > 1000 && to < 2100));
+    const ticks = known && (to - from > 4 || !!o.unit) ? marks(from, to) : [];
+    const plain = (t: number) => (Math.abs(t) >= 10000 ? t.toLocaleString('en-US') : String(t)).replace('-', '−');
+    const axis = ticks.length ? 20 + Math.max(...ticks.map((t) => textWidth(plain(t), 'fine'))) + 8 : 18;
+    const x = axis + 24;
+    // The dates have a column of their own when they are short; long ones go over their words.
+    const widest = Math.max(...whens.map((t) => textWidth(t, 'text', true)));
+    const beside = widest <= 78;
+    const textX = beside ? x + widest + 8 : x;
+    const lines = events.map((e) => wrap(e.label, W - textX - 10, 'text', e.bold));
+    const lh = lineHeight('text');
+    const heights = lines.map((l) => (l.length + (beside ? 0 : 1)) * lh + 7);
+    const total = heights.reduce((a, b) => a + b, 0);
+    // Long enough that the words, set by time, have room on average.
+    let length = Math.max(150, total * 1.12);
+    const yOf = (t: number) => top + 10 + ((t - from) / (to - from)) * length;
+    const lay = () => {
+      const want = events.map((e, i) => (even ? top + heights.slice(0, i).reduce((a, b) => a + b, 0) : yOf(e.at) - lh / 2 - 1));
+      const at = settle(want, heights, top);
+      return { at, off: Math.max(...at.map((y, i) => Math.abs(y - want[i]))) };
+    };
+    let { at, off } = lay();
+    // A crowded stretch pushes its words off their dates; a longer axis lets them stand level again, up to half as long again.
+    for (const most = length * 1.5; !even && off > 12 && length < most; ) {
+      length = Math.min(most, length * 1.08);
+      ({ at, off } = lay());
+    }
+    const pointOf = (e: TimelineEvent, i: number) => (even ? at[i] + lh / 2 + 1 : yOf(e.at));
+    const end = Math.max(at[at.length - 1] + heights[heights.length - 1], even ? 0 : yOf(to) + 8);
+    s.append(line(axis, pointOf(events[0], 0), axis, even ? pointOf(events[events.length - 1], events.length - 1) : yOf(to), k.soft, 2));
+    ticks.forEach((t) => {
+      const y = yOf(t);
+      s.append(line(axis - 8, y, axis, y, k.soft, 1.2), ...block(axis - 12, y + 4, [plain(t)], 'fine', { soft: true, anchor: 'end' }));
     });
-    const pointOf = (e: TimelineEvent, i: number) => (o.spacing === 'even' ? at[i] : yOf(e.at));
-    const end = Math.max(at[at.length - 1] + heights[heights.length - 1], o.spacing === 'even' ? 0 : yOf(to) + 8);
-    s.append(line(axis, top, axis, end, k.soft, 2));
+    // Spans under the dots, so a dot inside one still shows.
+    events.forEach((e) => {
+      if (e.to !== undefined && !even) s.append(svg('rect', { x: axis - 4, y: yOf(e.at), width: 8, height: Math.max(4, yOf(e.to) - yOf(e.at)), rx: 4, fill: e.color ? k.color(e.color, 0) : k.ink, opacity: 0.45 }));
+    });
     events.forEach((e, i) => {
-      const c = k.color(e.color, i);
+      const c = e.color ? k.color(e.color, 0) : k.ink;
       const y = pointOf(e, i);
-      if (e.to !== undefined && o.spacing !== 'even') {
-        s.append(svg('rect', { x: axis - 4, y, width: 8, height: Math.max(4, yOf(e.to) - y), rx: 3, fill: c, opacity: 0.55 }));
-      }
-      const base = at[i] + 4;
+      const base = at[i] + lh - 3;
       s.append(
-        svg('circle', { cx: axis, cy: y, r: 4.5, fill: c, stroke: k.paper, 'stroke-width': 1.5 }),
-        // A bend from the point in time to its words, when they were pushed down.
-        ...(base - 4 - y > 2 ? [svg('polyline', { points: `${axis + 5},${y} ${axis + 9},${y} ${axis + 9},${base - 4} ${textX - 3},${base - 4}`, fill: 'none', stroke: k.grid, 'stroke-width': 1 })] : [line(axis + 6, y, textX - 4, y, k.grid, 1)]),
-        label(axis - 8, base, whens[i], { size: 'note', bold: true, anchor: 'end', fill: e.color ? c : undefined }),
-        ...block(textX, base, lines[i], 'normal', { bold: e.bold }),
+        line(axis, y, x - 5, base - 4.5, c, 1.4, { opacity: 0.75 }),
+        svg('circle', { cx: axis, cy: y, r: 4.6, fill: c, stroke: GROUND[0], 'stroke-width': 1.4 }),
+        ...block(x, base, [whens[i]], 'text', { bold: true, fill: c }),
+        ...block(textX, base + (beside ? 0 : lh), lines[i], 'text', { bold: e.bold, fill: k.ink }),
       );
     });
-    return end + 4;
+    return end;
   });
 }
 
@@ -407,30 +510,35 @@ function drawTree(k: Kit, _units: Units, o: TreeOptions): FigureHandle {
   return chart(k, o, (s, top) => (o.layout === 'down' ? treeDown(s, top, k, o.root) : treeAcross(s, top, k, o.root)));
 }
 
-/** An outline: each node a row, indented by depth, joined to its parent by an elbow. */
+/** An outline: each node a row, indented by depth, joined to its parent by a bend. A short note sits on its node's own line. */
 function treeAcross(s: SVGSVGElement, top: number, k: Kit, root: TreeNode): number {
   const indent = 22;
   let y = top;
   const row = (n: TreeNode, depth: number, i: number, inherited?: string): number => {
-    const x = 14 + depth * indent;
+    const x = 18 + depth * indent;
     const bold = depth === 0 || !!n.children?.length;
     const color = n.color ?? inherited;
-    const c = k.color(color, depth === 0 ? 0 : i);
-    const words = wrap(n.label, W - x - 16, 'normal', bold);
-    const notes = n.note ? wrap(n.note, W - x - 16, 'note') : [];
+    const c = color ? k.color(color, i) : k.ink;
+    const room = W - x - 22;
+    const words = wrap(n.label, room, 'text', bold);
+    const used = textWidth(words[0], 'text', bold) + 8;
+    const inline = !!n.note && words.length === 1 && used + textWidth(n.note, 'fine') <= room;
+    const notes = n.note && !inline ? wrap(n.note, room, 'fine') : [];
     const mid = y + 10;
     s.append(
-      svg('circle', { cx: x, cy: mid, r: depth === 0 ? 5 : 4, fill: color ? c : k.ink }),
-      ...block(x + 10, mid + 4, words, 'normal', { bold }),
-      ...block(x + 10, mid + 4 + words.length * lineHeight('normal'), notes, 'note', { soft: true }),
+      svg('circle', { cx: x, cy: mid, r: depth === 0 ? 6 : 4.6, fill: c }),
+      ...block(x + 11, mid + 4.5, words, 'text', { bold, fill: k.ink }),
+      ...(inline ? block(x + 11 + used, mid + 4.5, [n.note!], 'fine', { soft: true }) : []),
+      ...block(x + 11, mid + 4 + words.length * lineHeight('text'), notes, 'fine', { soft: true }),
     );
-    y += 8 + (words.length * lineHeight('normal')) + notes.length * lineHeight('note') + 4;
-    let last = mid;
+    y += 10 + words.length * lineHeight('text') + notes.length * lineHeight('fine');
+    const own: SVGElement[] = [];
     (n.children ?? []).forEach((child, j) => {
       const cy = row(child, depth + 1, j, color);
-      s.append(svg('polyline', { points: `${x},${j ? last : mid + 5} ${x},${cy} ${x + indent - 6},${cy}`, fill: 'none', stroke: k.soft, 'stroke-width': 1.2 }));
-      last = cy;
+      const cc = (child.color ?? color) ? k.color(child.color ?? color, j) : k.soft;
+      own.push(svg('path', { d: `M${x} ${mid + 6}V${cy - 7}Q${x} ${cy} ${x + 7} ${cy}H${x + indent - 6}`, fill: 'none', stroke: cc, 'stroke-width': 1.6, opacity: 0.75 }));
     });
+    s.prepend(...own);
     return mid;
   };
   row(root, 0, 0);
@@ -443,7 +551,7 @@ function treeDown(s: SVGSVGElement, top: number, k: Kit, root: TreeNode): number
   // Each generation is as tall as its wordiest node.
   const levels: number[] = [];
   const measure = (n: TreeNode, depth: number, width: number) => {
-    const h = wrap(n.label, width - 6, 'note', true).length * lineHeight('note') + (n.note ? wrap(n.note, width - 6, 'small').length * lineHeight('small') : 0);
+    const h = wrap(n.label, width - 6, 'sub', true).length * lineHeight('sub') + (n.note ? wrap(n.note, width - 6, 'fine').length * lineHeight('fine') : 0);
     levels[depth] = Math.max(levels[depth] ?? 0, h);
     for (const c of n.children ?? []) measure(c, depth + 1, leaves(c) * slot);
   };
@@ -455,9 +563,9 @@ function treeDown(s: SVGSVGElement, top: number, k: Kit, root: TreeNode): number
     const cx = left + width / 2;
     const color = n.color ?? inherited;
     const y = yAt[depth];
-    const words = wrap(n.label, width - 6, 'note', true);
-    s.append(...block(cx, y + 10, words, 'note', { bold: true, anchor: 'middle', fill: color ? k.color(color, i) : undefined }));
-    if (n.note) s.append(...block(cx, y + 10 + words.length * lineHeight('note'), wrap(n.note, width - 6, 'small'), 'small', { soft: true, anchor: 'middle' }));
+    const words = wrap(n.label, width - 6, 'sub', true);
+    s.append(...block(cx, y + 12, words, 'sub', { bold: true, anchor: 'middle', fill: color ? k.color(color, i) : undefined }));
+    if (n.note) s.append(...block(cx, y + 12 + words.length * lineHeight('sub'), wrap(n.note, width - 6, 'fine'), 'fine', { soft: true, anchor: 'middle' }));
     let at = left;
     const bottom = y + levels[depth] + 4;
     (n.children ?? []).forEach((c, j) => {
@@ -516,8 +624,8 @@ function drawPlate(k: Kit, _units: Units, o: PlateOptions, asset: (p: string) =>
       const mine = o.labels.map((l, i) => ({ l, i })).filter(({ i }) => sides[i] === side).sort((a, b) => a.l.y - b.l.y);
       let next = top;
       for (const { l } of mine) {
-        const words = wrap(l.text, margin - 14, 'note', true);
-        const h = words.length * lineHeight('note');
+        const words = wrap(l.text, margin - 14, 'sub', true);
+        const h = words.length * lineHeight('sub');
         const px = ix + l.x * iw;
         const py = top + l.y * ih;
         const y = Math.max(next, py - h / 2 + 2);
@@ -529,14 +637,14 @@ function drawPlate(k: Kit, _units: Units, o: PlateOptions, asset: (p: string) =>
           svg('polyline', { points: `${tx + (side === 'left' ? 2 : -2)},${ly} ${side === 'left' ? ix + 4 : ix + iw - 4},${ly} ${px},${py}`, fill: 'none', stroke: k.paper, 'stroke-width': 3, opacity: 0.8 }),
           svg('polyline', { points: `${tx + (side === 'left' ? 2 : -2)},${ly} ${side === 'left' ? ix + 4 : ix + iw - 4},${ly} ${px},${py}`, fill: 'none', stroke: k.ink, 'stroke-width': 1 }),
           svg('circle', { cx: px, cy: py, r: 3, fill: k.ink, stroke: k.paper, 'stroke-width': 1.5 }),
-          ...block(tx, y + 8, words, 'note', { bold: true, anchor }),
+          ...block(tx, y + 10, words, 'sub', { bold: true, anchor, fill: k.ink }),
         );
       }
     }
     let y = top + ih;
     if (o.credit) {
-      s.append(label(ix + iw, y + 12, o.credit, { size: 'small', soft: true, anchor: 'end' }));
-      y += 14;
+      s.append(...block(ix + iw, y + 14, [o.credit], 'fine', { soft: true, anchor: 'end' }));
+      y += 16;
     }
     return y;
   }, o.alt);

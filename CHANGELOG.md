@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.50.0 (2026-12-23)
+
+- `charts` (`timeline`, `tree`, `scale`, `plate`) redrawn: warm paper with a
+  little grain, larger words for phones, titles in the course's heading font
+  at the left. Options are unchanged, so courses need no change.
+- A timeline's dots always sit at their true dates, with round years marked
+  on its axis. Words that would overlap are moved as little as they can be
+  and joined to their dots by lines; a crowded timeline is drawn longer.
+- `"key"` on any chart: what its colors mean, in a row under the title.
+- Buttons in the accent color inside a figure's controls have dark words
+  (`--on-sun`), which were hard to read in white on gold.
+
 ## 0.49.0 (2026-12-23)
 
 - A figure's box is redesigned. The drawing runs edge to edge with its

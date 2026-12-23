@@ -442,8 +442,13 @@ that uses a chart.
 // x and y are fractions of the image; labels sit in the nearer margin unless "side" says.
 ```
 
-Every chart also takes a `"title"` (bold, over it) and a `"note"` (muted,
-under it); the caption is still the one text box under the figure. They are
+Every chart also takes a `"title"` (bold, over it), a `"note"` (muted, under
+it) and a `"key"`, `[{ "color": "dew", "label": "wet" }]`, in a row under the
+title: give one whenever a color stands for something the words don't say.
+The caption is still the one text box under the figure. Charts stand on warm
+paper with a little grain in every course, and their words read at a phone's
+width. A timeline sets its events at their true dates: a crowded stretch
+moves the words, with a line back to the date, and never the dots. They are
 stills; for one the reader works with, see the live charts next.
 
 ### Live charts from JSON

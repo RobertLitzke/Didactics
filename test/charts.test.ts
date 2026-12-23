@@ -82,6 +82,23 @@ describe('charts', () => {
     expect(whens).toEqual(['1880–1900', '1931', 'Nov 1946']);
   });
 
+  it('keeps timeline dots at their true dates and its words apart when dates crowd', () => {
+    const events = [1900, 1950, 1951, 1952, 1953, 2000].map((at) => ({ at, label: `Event of ${at}` }));
+    const { node } = standaloneFigure(CHARTS.timeline, { caption: 'c', save, options: { events } });
+    const dots = [...node.querySelectorAll('circle')].map((c) => Number(c.getAttribute('cy')));
+    const per = (dots[5] - dots[0]) / 100;
+    events.forEach((e, i) => expect(dots[i]).toBeCloseTo(dots[0] + (e.at - 1900) * per, 0));
+    const words = [...node.querySelectorAll('text')].filter((t) => t.textContent!.startsWith('Event of')).map((t) => Number(t.getAttribute('y')));
+    for (let i = 1; i < words.length; i++) expect(words[i] - words[i - 1]).toBeGreaterThan(14);
+  });
+
+  it('shows a key of what its colors mean, and refuses one it cannot read', () => {
+    const { node } = standaloneFigure(CHARTS.scale, { caption: 'c', save, options: { ...scale, key: [{ color: 'dew', label: 'wet side' }] } });
+    expect(node.textContent).toContain('wet side');
+    expect(node.querySelector('circle')!.getAttribute('fill')).toBe('#0e7a8f');
+    expect(CHARTS.scale.options!({ ...scale, key: ['wet side'] } as never).join()).toContain('"key"');
+  });
+
   it('shows lengths in the reader\'s units, and draws a log axis', () => {
     const o = { quantity: 'length', log: true, items: [{ label: 'Droplet', value: 0.00001 }, { label: 'Raindrop', value: 0.002 }] };
     const metric = standaloneFigure(CHARTS.scale, { caption: '', save, options: o }).node.textContent!;

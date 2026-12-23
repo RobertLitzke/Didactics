@@ -776,6 +776,8 @@ main { display: block; }
 .fig-body:has(.fig-choices:not(.frozen)) > .fig-text > .fig-readout { order: 1; margin-bottom: 12px; min-height: 0; font-weight: 600; }
 
 .fig-body > .fig-controls {
+  /* Words on an accent button stay dark, though the words round it are light. */
+  --on-sun: #1d1410;
   --ink: var(--bench-ink);
   --ink-soft: color-mix(in oklab, var(--bench-ink) 72%, var(--bench));
   --panel: var(--bench);
