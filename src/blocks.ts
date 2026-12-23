@@ -100,6 +100,8 @@ export function lessonShapeProblems(raw: unknown, where: string): string[] {
   for (const k of ['id', 'title'] as const) if (!str((raw as Record<string, unknown>)[k])) out.push(`${where}: "${k}" should be text`);
   const audio = (raw as Record<string, unknown>).audio;
   if (audio !== undefined && audio !== false) out.push(`${where}: "audio" on a lesson can only be false`);
+  const tease = (raw as Record<string, unknown>).tease;
+  if (tease !== undefined && !(str(tease) && (tease as string).trim())) out.push(`${where}: "tease" should be a line or two of text`);
   const summary = (raw as Record<string, unknown>).summary;
   if (summary !== undefined && !(Array.isArray(summary) && summary.every(str))) out.push(`${where}: "summary" should be a list of points`);
   raw.parts.forEach((p, i) => {

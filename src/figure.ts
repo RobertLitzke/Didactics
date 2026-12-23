@@ -329,7 +329,14 @@ export function slider(label: string, a: number | SliderOptions, max?: number, s
   const current = () => scale.from(Number(input.value));
   const out = el('output', {}, o.show(current()));
   const node = el('label.fig-slider', {}, el('span', {}, label), input, out);
+  /** How far along the thumb is, 0 to 1, for the filled part of the track (kit.css). */
+  const fill = () => {
+    const [lo, hi] = [Number(input.min), Number(input.max)];
+    input.style.setProperty('--at', (hi > lo ? (Number(input.value) - lo) / (hi - lo) : 0).toFixed(4));
+  };
+  fill();
   const fire = () => {
+    fill();
     const v = current();
     out.textContent = o.show(v);
     o.onInput(v);
@@ -600,6 +607,8 @@ export function player(s: Slider, ctx: FigureContext, o: PlayerOptions = {}): Pl
   const show = () => {
     button.textContent = on ? 'Pause' : atEnd() ? 'Play again' : 'Play';
     button.setAttribute('aria-pressed', String(on));
+    // The words are for a screen reader; the kit draws an icon.
+    button.dataset.play = on ? 'pause' : atEnd() ? 'again' : 'play';
   };
   const pause = () => {
     on = false;
@@ -654,6 +663,14 @@ export function player(s: Slider, ctx: FigureContext, o: PlayerOptions = {}): Pl
   button.disabled = input.disabled;
   ctx.closed.addEventListener('abort', pause, { once: true });
   show();
+  // Once the figure has put both in the controls, the button and the slider it moves share a row.
+  queueMicrotask(() => {
+    const controls = s.node.parentElement;
+    if (!controls?.classList.contains('fig-controls') || button.parentElement !== controls) return;
+    const row = el('div.fig-run');
+    s.node.before(row);
+    row.append(button, s.node);
+  });
   return { node: button, play, pause, playing: () => on };
 }
 
@@ -909,12 +926,33 @@ export function placeable(s: SVGSVGElement, handle: SVGElement, to: (x: number, 
  */
 export function placeCaption(node: HTMLElement, caption: HTMLElement): HTMLElement | null {
   nameDrawing(node, caption);
+  keepInSight(node);
   const box = node.querySelector('.fig-text');
   if (box) {
     box.prepend(caption);
     return null;
   }
   return el('div.fig-text', {}, caption);
+}
+
+/**
+ * A figure whose drawing and controls are together taller than the screen (a
+ * phone, many controls) keeps its drawing in sight while the reader scrolls to
+ * the lower controls: the kit makes the drawing sticky under `fig-stick`. Not
+ * for a drawing that would itself leave no room for a control under it.
+ */
+function keepInSight(node: HTMLElement): void {
+  if (typeof ResizeObserver === 'undefined') return;
+  const drawing = node.querySelector<HTMLElement>(':scope > .fig-svg, :scope > .fig-drawing');
+  const controls = node.querySelector<HTMLElement>(':scope > .fig-controls');
+  if (!drawing || !controls) return;
+  const fit = () => {
+    const [d, c, screen] = [drawing.getBoundingClientRect().height, controls.offsetHeight, window.innerHeight];
+    if (d) node.classList.toggle('fig-stick', d + c > screen - 48 && d < screen * 0.62);
+  };
+  const ro = new ResizeObserver(fit);
+  ro.observe(drawing);
+  ro.observe(controls);
 }
 
 let captions = 0;

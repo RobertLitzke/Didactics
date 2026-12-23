@@ -56,6 +56,13 @@ export interface Lesson<F extends string = string> {
   title: string;
   /** One line for the lesson board, and the lede under the title. */
   teaches: string;
+  /**
+   * A line or two that makes a reader want this lesson, shown at the end of
+   * the one before it, over the Next lesson button (and under a branch's
+   * button, on the branch's first lesson). It opens the mystery and leaves
+   * the answer out. Takes the same markup as text, less footnotes.
+   */
+  tease?: string;
   /** Empty for a lesson not written yet, which the player sends back home (see `coming`). */
   parts: Part<F>[];
   /** Not written yet: listed (tree.ts shows it greyed), but opening it goes back home. */
@@ -491,12 +498,15 @@ export function lessonView<L extends Lesson, S extends Progress>(o: LessonViewOp
       const go = onward(o.lessons, o.branches ?? [], lesson.id, o.store.get(), (l) => l.parts.length > 0);
       const href = (l: L) => `#${lessonPath}/${l.id}`;
       return el('div.gate.onward', {},
+        go.next?.tease
+          ? el('div.next-up', {}, el('p.next-up-eyebrow', {}, 'Up next'), el('h2', {}, go.next.title), o.prose(go.next.tease))
+          : null,
         go.next ? el('a.btn.btn-big', { href: href(go.next), title: go.next.title }, 'Next lesson') : null,
-        ...go.branches.map(({ branch, first }) => el('a.btn.btn-big.btn-ghost.btn-branch', {
+        ...go.branches.flatMap(({ branch, first }) => [el('a.btn.btn-big.btn-ghost.btn-branch', {
           href: href(first),
           title: first.title,
           style: branch.color ? `--branch: ${branch.color}` : '',
-        }, `Start the ${branch.title} branch`)),
+        }, `Start the ${branch.title} branch`), first.tease ? el('div.branch-tease', {}, o.prose(first.tease)) : null]),
         el('a.btn.btn-big', { className: go.next || go.branches.length ? 'btn btn-big btn-ghost' : 'btn btn-big', href: `#${home}` }, 'Back to the lessons'),
       );
     };

@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.49.0 (2026-12-23)
+
+- A figure's box is redesigned. The drawing runs edge to edge with its
+  controls in a dark strip right under it, then the readout and the caption,
+  so on a phone the drawing and its sliders fit one screen. Play is a round
+  button beside the slider it runs, a slider's track fills up to its value,
+  and the sliders of an open guess stay hidden until the guess is made.
+  A figure still too tall for the screen keeps its drawing in sight while the
+  reader works the controls. Courses need no change.
+- `tease` on a lesson: a line or two opening its mystery, shown as "Up next"
+  at the end of the lesson before it and under a branch's Start button.
+
 ## 0.48.2 (2026-12-21)
 
 - Course home hero (`.course-hero`): the picture grows with a wide window,

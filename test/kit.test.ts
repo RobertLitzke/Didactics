@@ -136,6 +136,23 @@ describe('Didactics', () => {
     expect(root.querySelector('.onward a')!.classList.contains('btn-ghost')).toBe(false);
   });
 
+  it('teases the next lesson and a new branch at the end of a lesson', async () => {
+    type L = Lesson & { branch?: string };
+    const one = (id: string, n: number, extra: Partial<L> = {}): L => ({ id, n, title: id, teaches: '', parts: [{ title: 'A', blocks: [{ type: 'text', text: id }] }], summary: [], ...extra });
+    const lessons: L[] = [one('push', 1, { tease: 'its own' }), one('pull', 2, { tease: 'What **pulled**?' }), one('side', 101, { branch: 'side', tease: 'A side door.' })];
+    localStorage.clear();
+    const store = createStore({ key: 'tease-test', empty: emptyProgress, migrate: migrateProgress });
+    const root = el('div');
+    document.body.replaceChildren(root);
+    lessonView({ lessons, branches: [{ id: 'side', title: 'Side trip', promise: '', from: 'push', color: 'red' }], figures: {}, store, prose: (t) => prose(t, { ink: '#000' }) })(root, { params: { id: 'push' }, navigate: () => {}, replace: () => {} });
+    await new Promise((r) => setTimeout(r));
+    (root.querySelector('.gate button') as HTMLButtonElement).click();
+    await new Promise((r) => setTimeout(r));
+    expect(root.querySelector('.next-up')!.textContent).toBe('Up nextpullWhat pulled?');
+    expect(root.querySelector('.branch-tease')!.textContent).toBe('A side door.');
+    expect(root.textContent).not.toContain('its own');
+  });
+
   it('numbers footnotes in reading order and opens one at a time', () => {
     const notes = {
       b: { kind: 'digression' as const, title: 'Side', text: 'A *side* trip.' },

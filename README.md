@@ -391,6 +391,13 @@ calls `tellCard(t, pick.mark(answer))`). A lesson shows the readings its text
 describes; only cards jitter. `figureCardProblems(lessons, figures, save)` in
 `didactics/review` builds each card from a few seeds for a course's tests.
 
+The box around a figure is laid out by `kit.css`: the drawing, then the
+controls, then the readout and the caption. Two things follow for an author.
+Put Play right beside the slider it runs in the `controls` list (`player()`
+joins the two into one row), and keep the drawing plus its controls under
+about 700px on a 390px wide phone, so the reader sees what a slider does.
+A taller figure pins its drawing to the top while the controls scroll.
+
 ### Charts from JSON, with no code
 
 Four kinds of still are common enough that a lesson sets them up in its JSON
@@ -1036,6 +1043,8 @@ otherwise it says "Up to date" or that the app is offline.
 - `branches` and `lessonPath`: for the buttons at the lesson's end (see
   below). `defineCourse` passes both.
 
+A lesson with a `"tease"` (a line or two opening its mystery, without the
+answer) has it shown at the end of the lesson before, over the button.
 A lesson ends, under its summary, with Next lesson, a "Start the X branch"
 button for each branch that forks off it, and Back to the lessons. They come
 from `onward(lessons, branches, id, save)` in `tree`: next is the following
