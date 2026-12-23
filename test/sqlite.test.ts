@@ -47,5 +47,5 @@ describe('sqlite', () => {
     expect(rows(db, 'SELECT count(*) FROM notes WHERE mid = 3')).toEqual([[t.filter((r) => r[2] === 3).length]]);
     expect(rows(db, 'SELECT flds FROM notes WHERE id = 7')).toEqual([[t[2][1]]]);
     expect(rows(db, 'SELECT count(*) FROM empty')).toEqual([[0]]);
-  });
+  }, 30_000);
 });

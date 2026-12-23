@@ -686,8 +686,9 @@ main { display: block; }
 .key-ideas li p { margin: 0; }
 /* A still picture has no readout or controls under it. */
 .fig-still { padding: 0; }
-/* maps.ts: a map's title over it, and its credit and note under it. */
-.map-chart .map-title { margin: 10px 14px 6px; font: 700 0.92rem var(--display); color: var(--ink); text-align: center; }
+/* maps.ts: a map's title over it, and its key, credit and note under it. */
+.map-chart { color: var(--ink); padding-bottom: 8px; line-height: 1.35; }
+.map-chart .map-title { margin: 0; padding: 10px 12px 8px; font: 700 0.95rem/1.25 var(--head, var(--font)); font-variation-settings: normal; }
 .map-key { list-style: none; margin: 8px 14px 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 0.8rem; color: var(--ink); }
 .map-key li { display: flex; align-items: center; gap: 6px; }
 .map-swatch { width: 14px; height: 10px; border-radius: 2px; opacity: 0.8; flex: none; }
@@ -739,6 +740,8 @@ main { display: block; }
 .fig-order { margin: 0; font-size: 0.85rem; color: var(--ink-soft); }
 
 /* Live charts from a lesson's JSON (live-charts.ts, maps.ts map-live): spots to tap, rows of controls. */
+/* A chart's words are laid out for a phone; on a wide screen the drawing grows more than they need to. */
+@media (min-width: 640px) { .fig-chart, .map-view { --type: 0.78; } }
 .fig-tap { cursor: pointer; outline: none; }
 .fig-tap:focus-visible circle:nth-of-type(2) { stroke-width: 4; }
 .fig-row { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
@@ -770,6 +773,8 @@ main { display: block; }
 .fig-body:has(> .fig-controls) > * { order: 5; }
 .fig-body > :is(.fig-svg, .fig-drawing, .fig-scene, .sky-strip) { order: 0 !important; flex: none; }
 .fig-body > .fig-controls { order: 2 !important; }
+/* A second drawing that goes under the text (the columns of `groups`), so the buttons stay by what they sort. */
+.fig-body > .fig-svg.fig-below { order: 3 !important; margin-top: 12px; }
 .fig-body:has(> .fig-controls) > .fig-text > * { margin-left: 14px; margin-right: 14px; }
 .fig-body:has(> .fig-controls) > .fig-text > .fig-readout { order: 3; margin-top: 12px; margin-bottom: 0; }
 .fig-body:has(> .fig-controls) > .fig-text > .fig-lead { order: 4; margin-top: 10px; padding-top: 9px; border-top: 1px solid color-mix(in srgb, var(--ink) 14%, transparent); font-weight: 400; }
@@ -861,7 +866,7 @@ main { display: block; }
 .fig-controls .fig-choices .fig-verdict.right:not(:has(.fig-verdict-why)) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 /* Drawing and controls taller than the screen: the drawing stays while the controls scroll (figure.ts keepInSight). */
-.fig-stick > :is(.fig-svg, .fig-drawing) { position: sticky; top: 0; z-index: 2; box-shadow: 0 8px 14px -10px rgba(0, 0, 0, 0.6); }
+.fig-stick > :is(.fig-svg, .fig-drawing):not(.fig-below) { position: sticky; top: 0; z-index: 2; box-shadow: 0 8px 14px -10px rgba(0, 0, 0, 0.6); }
 
 /* ---- Footnotes: a raised number that opens a note in a popup ----------- */
 /* Two kinds, coloured apart: --fn-technical for terms and details,

@@ -30,12 +30,13 @@
 // Each knows the goals listed with it, which a block sets with "goal".
 
 import { el, svg } from './dom';
-import { block, colorProblem, drawScale, framing, isNum, isStr, kit, lineHeight, list, loaded, sayValue, sayWhen, checkScale, checkTimeline, textWidth, wrap, type ChartsOptions, type Kit, type ScaleOptions, type TimelineEvent, type TimelineOptions, type TreeNode } from './charts';
+import { block, colorProblem, drawScale, framing, isNum, isStr, kit, lineHeight, list, loaded, marks, sayValue, sayWhen, settle, checkScale, checkTimeline, textWidth, wrap, type ChartsOptions, type Kit, type ScaleOptions, type TimelineEvent, type TimelineOptions, type TreeNode } from './charts';
 import { check } from './check';
-import { arrow, label, line } from './draw';
-import { figure, frame, guessFirst, placeable, player, slider, startRng, verdict, type FigureFactory, type Options, type Task } from './figure';
+import { label, line } from './draw';
+import { figure, frame, guessFirst, placeable, player, slider, startRng, verdict, type FigureFactory, type Frame, type Options, type Task } from './figure';
 import { credit, photoFigure, type Photo, type PhotoLibrary } from './photos';
 import { oneOf, shuffle } from './rng';
+import { ground, SHEET } from './sheet';
 
 /** The ids the live charts go by in a lesson's blocks. */
 export const LIVE_CHART_IDS = ['hotspots', 'compare', 'timeline-live', 'scale-guess', 'groups', 'id-key', 'id-drill', 'clue-board', 'loop', 'regroup'] as const;
@@ -146,14 +147,25 @@ function creditSlot(drawing: Element): { show: (pics: (Pic | null | undefined)[]
 }
 
 /** Words on a pale halo, to read on any picture. */
-function haloLabel(x: number, y: number, text: string, k: Kit, style: { anchor?: 'middle' | 'end'; fill?: string; size?: 'note' | 'small' } = {}): SVGElement[] {
-  const size = style.size ?? 'note';
-  const back = label(x, y, text, { size, bold: true, anchor: style.anchor, fill: k.paper });
-  back.setAttribute('stroke', k.paper);
-  back.setAttribute('stroke-width', '4');
-  back.setAttribute('stroke-linejoin', 'round');
-  return [back, label(x, y, text, { size, bold: true, anchor: style.anchor, fill: style.fill ?? k.ink })];
+function haloLabel(x: number, y: number, text: string, k: Kit, style: { anchor?: 'middle' | 'end'; fill?: string } = {}): SVGElement[] {
+  const words = block(x, y, [text], 'sub', { bold: true, anchor: style.anchor, fill: style.fill ?? k.ink });
+  for (const w of words) for (const [key, v] of Object.entries({ stroke: k.paper, 'stroke-width': 4, 'stroke-linejoin': 'round', 'paint-order': 'stroke' })) w.setAttribute(key, String(v));
+  return words;
 }
+
+/** The standard frame, its drawing on the charts' ground, with a title at the top left; `top` is where the drawing starts. */
+function sheetFrame(w: number, h: number, lines: number, k: Kit, title?: string): Frame & { top: number } {
+  const words = title ? wrap(title, w - 24, 'title', true) : [];
+  const top = words.length ? words.length * lineHeight('title') + 12 : 0;
+  const f = frame(w, h + top, lines);
+  ground(f.svg);
+  f.svg.append(...block(12, 23, words, 'title', { bold: true, fill: k.ink }));
+  return { ...f, top };
+}
+
+interface Box { x: number; y: number; w: number; h: number }
+/** How much of each other two boxes cover. */
+const overlap = (a: Box, b: Box) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
 
 /** The readout as a bold lead and the words after it. */
 function say(readout: HTMLElement, lead: string, rest = ''): void {
@@ -246,6 +258,7 @@ function hotspots(env: Env): FigureFactory {
     const ih = Math.round((W * pic.h) / pic.w);
     const find = t.goal === 'find';
     const f = frame(W, ih, o.textLines ?? (find ? 4 : 3));
+    f.svg.classList.add('fig-chart');
     f.svg.append(svg('rect', { x: 0, y: 0, width: W, height: ih, fill: k.grid }), image(pic, 0, 0, W, ih, t));
     if (pic.alt) f.svg.setAttribute('aria-label', pic.alt);
     creditUnder(f.svg, pic);
@@ -263,19 +276,32 @@ function hotspots(env: Env): FigureFactory {
     const nodes = o.spots.map((s, i) => {
       const x = s.x * W;
       const y = s.y * ih;
-      const ring = svg('circle', { cx: x, cy: y, r: 9, fill: k.paper, stroke: k.ink, 'stroke-width': 2, opacity: 0.92 });
-      const num = label(x, y + 4, String(i + 1), { size: 'note', bold: true, anchor: 'middle' });
+      const ring = svg('circle', { cx: x, cy: y, r: 10.5, fill: k.paper, stroke: k.ink, 'stroke-width': 1.6 });
+      const num = block(x, y + 4.3, [String(i + 1)], 'sub', { bold: true, anchor: 'middle' })[0];
       const words = svg('g');
-      const g = svg('g', {}, svg('circle', { cx: x, cy: y, r: 18, fill: 'transparent' }), ring, num, words);
+      const g = svg('g', {}, svg('circle', { cx: x, cy: y, r: 20, fill: 'transparent' }), ring, num, words);
       tappable(g, find ? `Spot ${i + 1}` : s.name, () => tap(i));
       return { g, ring, num, words, x, y };
     });
     f.svg.append(...nodes.map((d) => d.g));
 
+    // Each name goes to the side of its spot where it covers the least: no other spot, no name before it, nothing past the edge.
+    const taken: Box[] = nodes.map((d) => ({ x: d.x - 12, y: d.y - 12, w: 24, h: 24 }));
+    const spots = nodes.map((d, i) => {
+      const w = textWidth(o.spots[i].name, 'sub', true) + 2;
+      const sides = [
+        { x: d.x + 15, y: d.y + 4.5, anchor: undefined, box: { x: d.x + 15, y: d.y - 8, w, h: 16 } },
+        { x: d.x - 15, y: d.y + 4.5, anchor: 'end' as const, box: { x: d.x - 15 - w, y: d.y - 8, w, h: 16 } },
+        { x: d.x, y: d.y + 25, anchor: 'middle' as const, box: { x: d.x - w / 2, y: d.y + 13, w, h: 16 } },
+        { x: d.x, y: d.y - 16, anchor: 'middle' as const, box: { x: d.x - w / 2, y: d.y - 28, w, h: 16 } },
+      ];
+      const cost = (b: Box) => taken.reduce((sum, u) => sum + overlap(b, u), 0) + (Math.max(0, -b.x) + Math.max(0, b.x + b.w - W) + Math.max(0, b.y + b.h - ih) + Math.max(0, -b.y)) * 40;
+      const best = sides.reduce((a, b) => (cost(b.box) < cost(a.box) ? b : a));
+      taken.push(best.box);
+      return best;
+    });
     const nameOn = (i: number, color: string) => {
-      const d = nodes[i];
-      const left = d.x > W * 0.62;
-      d.words.replaceChildren(...haloLabel(left ? d.x - 13 : d.x + 13, d.y + 4, o.spots[i].name, k, { anchor: left ? 'end' : undefined, fill: color }));
+      nodes[i].words.replaceChildren(...haloLabel(spots[i].x, spots[i].y, o.spots[i].name, k, { anchor: spots[i].anchor, fill: color }));
     };
     const paint = () => {
       nodes.forEach((d, i) => {
@@ -283,7 +309,7 @@ function hotspots(env: Env): FigureFactory {
         d.ring.setAttribute('fill', on ? (find ? k.color('good', 0) : k.ink) : k.paper);
         d.num.setAttribute('fill', on ? k.paper : k.ink);
         d.num.style.display = find ? 'none' : '';
-        if (on) nameOn(i, find ? k.color('good', 0) : k.ink);
+        if (on) nameOn(i, find ? k.deep(k.color('good', 0)) : k.ink);
         else d.words.replaceChildren();
       });
     };
@@ -389,6 +415,7 @@ function compare(env: Env): FigureFactory {
     const pics = o.frames.map((fr) => pictureOf(fr, env)!);
     const ih = Math.round((W * pics[0].h) / pics[0].w);
     const f = frame(W, ih, o.textLines ?? 3);
+    f.svg.classList.add('fig-chart');
     f.svg.append(svg('rect', { x: 0, y: 0, width: W, height: ih, fill: k.grid }));
     const sliders = [];
     const buttons: HTMLButtonElement[] = [];
@@ -402,14 +429,14 @@ function compare(env: Env): FigureFactory {
       const clipId = `compare-${++clips}`;
       const cut = svg('rect', { x: W / 2, y: 0, width: W / 2, height: ih });
       const bar = line(W / 2, 0, W / 2, ih, k.paper, 3);
-      const knob = svg('g', {}, svg('circle', { cx: W / 2, cy: ih / 2, r: 13, fill: k.paper, stroke: k.ink, 'stroke-width': 1.5 }), label(W / 2, ih / 2 + 4, '⇔', { anchor: 'middle', bold: true }));
+      const knob = svg('g', {}, svg('circle', { cx: W / 2, cy: ih / 2, r: 13, fill: k.paper, stroke: k.ink, 'stroke-width': 1.3 }), label(W / 2, ih / 2 + 4, '⇔', { anchor: 'middle', bold: true }));
       f.svg.append(
         image(pics[0], 0, 0, W, ih, t),
         svg('defs', {}, svg('clipPath', { id: clipId }, cut)),
         svg('g', { 'clip-path': `url(#${clipId})` }, image(pics[1], 0, 0, W, ih, t)),
         bar, knob,
-        ...haloLabel(8, 18, a.label, k),
-        ...haloLabel(W - 8, 18, b.label, k, { anchor: 'end' }),
+        ...haloLabel(10, 20, a.label, k),
+        ...haloLabel(W - 10, 20, b.label, k, { anchor: 'end' }),
       );
       const s = slider(`${a.label} or ${b.label}`, { min: 0, max: 100, step: 1, value: 50, show: (v) => `${Math.round(v)}%`, onInput: () => update() });
       update = () => {
@@ -448,7 +475,7 @@ function compare(env: Env): FigureFactory {
       update = () => {
         const i = s.value();
         img.setAttribute('href', pics[i].href);
-        tag.replaceChildren(...haloLabel(8, 18, `${i + 1} of ${pics.length}: ${o.frames[i].label}`, k));
+        tag.replaceChildren(...haloLabel(10, 20, `${i + 1} of ${pics.length}: ${o.frames[i].label}`, k));
         say(f.readout, `${o.frames[i].label}.`, o.frames[i].text ?? '');
         if (i === 0) ends.add('a');
         if (i === last) ends.add('b');
@@ -534,38 +561,49 @@ function timelineLive(env: Env): FigureFactory {
       rows[r] = ex;
       return r;
     });
-    const axisY = 44 + rows.length * 9;
-    const H = axisY + 42;
-    const titleLines = o.title ? wrap(o.title, W - 16, 'normal', true) : [];
-    const top = titleLines.length ? titleLines.length * lineHeight('normal') + 8 : 0;
-    const f = frame(W, H + top, o.textLines ?? 3);
-    if (titleLines.length) f.svg.append(...block(W / 2, 16, titleLines, 'normal', { bold: true, anchor: 'middle' }));
-    const g = svg('g', { transform: `translate(0,${top})` });
-    f.svg.append(g);
-    const colors = events.map((e, i) => k.color(e.color, i));
-    const whens = events.map((e) => sayWhen(e, o));
     const order = t.goal === 'order';
+    // Round years to read a dot against, as on the still timeline; dates that are not years show their two ends.
+    const ticks = !even && (o.unit || (to - from > 4 && from > 1000 && to < 2100)) ? marks(from, to) : [];
+    const rise = rows.length * 10;
+    const axisY = (order ? 54 : 40) + rise;
+    const H = axisY + (even ? 22 : 36);
+    const f = sheetFrame(W, H, o.textLines ?? 3, k, o.title);
+    const g = svg('g', { transform: `translate(0,${f.top})` });
+    f.svg.append(g);
+    const colors = events.map((e) => (e.color ? k.color(e.color, 0) : k.ink));
+    const whens = events.map((e) => sayWhen(e, o));
+    // The numbers of a crowded stretch spread to stand side by side, each joined to its dot.
+    const numberW = 17;
+    const numberX = settle(xs.map((x) => x - numberW / 2), xs.map(() => numberW), 2);
+    for (let i = n - 1, edge = W - 2; i >= 0; i--) edge = numberX[i] = Math.min(numberX[i], edge - numberW);
+    const plain = (v: number) => (Math.abs(v) >= 10000 ? v.toLocaleString('en-US') : String(v)).replace('-', '−');
 
     const draw = (passed: (i: number) => boolean, current: number, cursor?: number) => {
-      const parts: SVGElement[] = [line(x0, axisY, x1, axisY, k.soft, 2)];
-      if (!even) parts.push(
-        label(x0, axisY + 34, whens[0], { size: 'small', soft: true }),
-        label(x1, axisY + 34, sayWhen({ at: to, label: '' }, o), { size: 'small', soft: true, anchor: 'end' }),
-      );
+      const parts: SVGElement[] = [line(x0, axisY, x1, axisY, k.soft, 1.6)];
+      if (cursor !== undefined && cursor > x0) parts.push(line(x0, axisY, cursor, axisY, k.ink, 3));
+      if (ticks.length) ticks.forEach((v) => {
+        const x = xAt(v, 0);
+        const words = `${plain(v)}${o.unit && v === ticks[ticks.length - 1] ? ` ${o.unit}` : ''}`;
+        const half = textWidth(words, 'fine') / 2;
+        parts.push(line(x, axisY + 8, x, axisY + 13, k.soft, 1.2), ...block(Math.max(half + 6, Math.min(W - half - 6, x)), axisY + 27, [words], 'fine', { soft: true, anchor: 'middle' }));
+      });
+      else if (!even) parts.push(...block(x0 - 6, axisY + 27, [whens[0]], 'fine', { soft: true }), ...block(x1 + 6, axisY + 27, [sayWhen({ at: to, label: '' }, o)], 'fine', { soft: true, anchor: 'end' }));
       events.forEach((e, i) => {
         const on = passed(i);
-        if (rowOf[i] >= 0 && on) {
-          const y = axisY - 12 - rowOf[i] * 9;
-          parts.push(svg('rect', { x: xs[i], y: y - 3, width: Math.max(4, xAt(e.to!, i) - xs[i]), height: 6, rx: 3, fill: colors[i], opacity: 0.6 }));
-        }
-        parts.push(svg('circle', { cx: xs[i], cy: axisY, r: i === current ? 7 : 5, fill: on ? colors[i] : k.paper, stroke: on ? k.paper : k.soft, 'stroke-width': on ? 1.5 : 1.2 }));
-        if (order && on) parts.push(label(xs[i], axisY + 4 - 12, String(i + 1), { size: 'small', bold: true, anchor: 'middle' }));
+        if (rowOf[i] >= 0 && on) parts.push(svg('rect', { x: xs[i], y: axisY - 16 - rowOf[i] * 10, width: Math.max(5, xAt(e.to!, i) - xs[i]), height: 7, rx: 3.5, fill: colors[i], opacity: 0.6 }));
+        parts.push(svg('circle', { cx: xs[i], cy: axisY, r: i === current ? 7.5 : 5.5, fill: on ? colors[i] : SHEET, stroke: on ? SHEET : k.soft, 'stroke-width': 1.4 }));
       });
-      if (cursor !== undefined) parts.push(line(cursor, axisY - 8 - rows.length * 9, cursor, axisY + 12, k.ink, 1.5, { 'stroke-dasharray': '3 3' }));
+      if (order) events.forEach((_, i) => {
+        if (!passed(i)) return;
+        const nx = numberX[i] + numberW / 2;
+        const y = axisY - 16 - rise;
+        if (Math.abs(nx - xs[i]) > 2) parts.push(line(nx, y + 3, xs[i], axisY - 7, k.soft, 1));
+        parts.push(...block(nx, y, [String(i + 1)], 'fine', { bold: i === current, soft: i !== current, anchor: 'middle' }));
+      });
+      if (cursor !== undefined) parts.push(svg('path', { d: `M${cursor} ${axisY - 11 - rise}V${axisY + 9}`, stroke: k.ink, 'stroke-width': 1.3 }));
       if (current >= 0) {
-        const x = xs[current];
-        const anchor = x < 70 ? undefined : x > W - 70 ? 'end' : 'middle';
-        parts.push(...haloLabel(anchor === undefined ? x - 6 : anchor === 'end' ? x + 6 : x, axisY - 14 - rows.length * 9, whens[current], k, { anchor, fill: events[current].color ? colors[current] : k.ink }));
+        const half = textWidth(whens[current], 'text', true) / 2;
+        parts.push(...block(Math.max(half + 8, Math.min(W - half - 8, xs[current])), axisY - (order ? 34 : 17) - rise, [whens[current]], 'text', { bold: true, anchor: 'middle', fill: k.deep(colors[current]) }));
       }
       g.replaceChildren(...parts);
     };
@@ -611,6 +649,7 @@ function timelineLive(env: Env): FigureFactory {
         const done = muddle[j] < placed;
         b.disabled = done;
         b.classList.toggle('right', done);
+        if (done) b.classList.remove('wrong');
       });
     };
     function pick(i: number, b: HTMLButtonElement) {
@@ -684,15 +723,15 @@ function scaleGuess(env: Env): FigureFactory {
   return live<ScaleGuessOptions>(['guess'], checkScaleGuess(k), (o, t, ctx) => {
     const units = ctx.save.units;
     const hidden = o.guess.item;
-    const others = o.items.filter((_, i) => i !== hidden).map((it) => it.value);
-    const veiled: ScaleOptions = { ...o, items: o.items.map((it, i) => (i === hidden ? { ...it, value: Math.min(...others.filter((v) => v > 0), Infinity) || 1, says: '?', color: k.grid } : it)) };
-    const svgOf = (opts: ScaleOptions) => drawScale(k, units, opts).node.querySelector('svg')!;
-    const drawing = svgOf(veiled);
+    const svgOf = (hide?: number) => drawScale(k, units, o, hide).node.querySelector('svg')!;
+    const drawing = svgOf(hidden);
     const f = frame({ drawing, lines: o.textLines ?? 2 });
     const item = o.items[hidden];
     const answer = o.guess.options.indexOf(item.value);
     const reveal = () => {
-      drawing.replaceChildren(...Array.from(svgOf(o).childNodes));
+      const shown = svgOf();
+      drawing.setAttribute('viewBox', shown.getAttribute('viewBox')!);
+      drawing.replaceChildren(...Array.from(shown.childNodes));
       say(f.readout, `${item.label}: ${item.says ?? sayValue(item.value, o, units)}.`);
       t.done();
     };
@@ -769,23 +808,27 @@ function groups(env: Env): FigureFactory {
     const groupOf = (it: GroupsOptions['items'][number]) => (typeof it.group === 'number' ? it.group : o.groups.findIndex((g) => g.name === it.group));
     const answers = o.items.map(groupOf);
     const pics = o.items.map((it) => (hasPicture(it as unknown as Record<string, unknown>) ? pictureOf(it, env) : null));
-    const clues = o.items.map((it) => (it.clue ? wrap(it.clue, W - 140, 'note') : []));
-    // The card's title wraps too: some courses sort whole sentences.
-    const titles = o.items.map((it, i) => wrap(`${i + 1} of ${o.items.length}: ${it.name}`, W - 140, 'note', true));
-    const picH = pics.some(Boolean) ? 170 : 26 + Math.max(0, ...o.items.map((_, i) => titles[i].length + clues[i].length)) * lineHeight('note') + (clues.some((c) => c.length) ? 6 : 0);
-    const colW = (W - 16) / ng;
-    const rowH = 15;
-    // A filed thing takes as many rows as its name needs at the column's width.
-    const filed = o.items.map((it) => wrap(`✓ ${it.name}`, colW - 14, 'small', true));
-    const most = Math.max(...o.groups.map((_, g) => o.items.reduce((n, _it, i) => n + (answers[i] === g ? filed[i].length : 0), 0)));
-    const headLines = Math.max(...o.groups.map((g) => wrap(g.name, colW - 10, 'note', true).length));
-    const headY = picH + 16;
-    const listY = headY + headLines * lineHeight('note') + 10;
-    const H = listY + most * rowH + 8;
+    // The thing to sort in large words, its clue under it, its place in the pile above.
+    const clues = o.items.map((it) => (it.clue ? wrap(it.clue, W - 60, 'text') : []));
+    const titles = o.items.map((it) => wrap(it.name, W - 48, 'title', true));
+    const wordsH = (i: number) => titles[i].length * lineHeight('title') + (clues[i].length ? clues[i].length * lineHeight('text') + 5 : 0);
+    const picH = pics.some(Boolean) ? 190 : 42 + Math.max(...o.items.map((_, i) => wordsH(i)));
+    const rowH = lineHeight('fine');
+    // A filed thing takes as many rows as its name needs at the column's width. Whole sentences in
+    // narrow columns would run very tall, so those groups are bands, one under the other.
+    const filedAt = (w: number) => o.items.map((it) => wrap(`✓ ${it.name}`, w - 14, 'fine'));
+    const tallest = Math.max(...o.groups.map((_, g) => filedAt((W - 16) / ng).reduce((sum, l, i) => sum + (answers[i] === g ? l.length * rowH + 5 : 0), 0)));
+    const bands = tallest > 185;
+    const colW = bands ? W - 16 : (W - 16) / ng;
+    const filed = filedAt(colW);
+    const heads = o.groups.map((g) => wrap(g.name, colW - 12, 'sub', true));
+    const headY = 26;
+    const listY = headY + (Math.max(...heads.map((h) => h.length)) - 1) * lineHeight('sub') + 21;
     // Two drawings: the card on top, then the ask and its buttons right under it, then the text
-    // box, then the columns. The columns keep the drawing's coordinates through their viewBox.
+    // box, then the columns, which grow as things are filed.
     const f = frame(W, picH, o.textLines ?? 3);
-    const colsSvg = svg('svg', { viewBox: `0 ${picH} ${W} ${H - picH}`, class: 'fig-svg', role: 'img', 'aria-label': `The groups: ${o.groups.map((g) => g.name).join(', ')}` }) as SVGSVGElement;
+    ground(f.svg);
+    const colsSvg = ground(svg('svg', { class: 'fig-svg fig-below', role: 'img', 'aria-label': `The groups: ${o.groups.map((g) => g.name).join(', ')}` }) as SVGSVGElement);
     const top = svg('g');
     const cols = svg('g');
     f.svg.append(top);
@@ -803,38 +846,51 @@ function groups(env: Env): FigureFactory {
       if (at < order.length) {
         const i = order[at];
         const p = pics[i];
-        if (p) parts.push(svg('rect', { x: 0, y: 0, width: W, height: picH, fill: k.grid }), image(p, 0, 0, W, picH, t, 'meet'));
-        else {
-          const title = wrap(`${at + 1} of ${order.length}: ${o.items[i].name}`, W - 140, 'note', true);
-          const lines = title.length + clues[i].length;
-          const first = (picH - lines * lineHeight('note')) / 2 + lineHeight('note') - 4 - (clues[i].length ? 3 : 0);
+        const count = `${at + 1} of ${order.length}`;
+        if (p) {
+          const [name, place] = [haloLabel(12, 22, o.items[i].name, k), haloLabel(W - 12, 22, count, k, { anchor: 'end' })];
+          parts.push(image(p, 0, 0, W, picH, t, 'meet'), ...name, ...place);
+        } else {
+          const first = 30 + (picH - 42 - wordsH(i)) / 2 + 15;
           parts.push(
-            svg('rect', { x: 60, y: 6, width: W - 120, height: picH - 12, rx: 8, fill: k.paper, stroke: k.soft, 'stroke-width': 1.2 }),
-            ...block(W / 2, first, title, 'note', { bold: true, anchor: 'middle' }),
-            ...block(W / 2, first + title.length * lineHeight('note') + 6, clues[i], 'note', { anchor: 'middle' }),
+            ...block(W / 2, first, titles[i], 'title', { bold: true, anchor: 'middle', fill: k.ink }),
+            ...block(W / 2, first + titles[i].length * lineHeight('title') + 3, clues[i], 'text', { anchor: 'middle', fill: k.ink }),
+            ...block(W / 2, 21, [count], 'fine', { soft: true, anchor: 'middle' }),
           );
         }
-        if (p) parts.push(...haloLabel(8, 18, o.items[i].name, k));
       } else {
-        parts.push(label(W / 2, picH / 2 + 5, `All ${order.length} sorted: ${picks.filter((g, j) => g === answers[order[j]]).length} right.`, { bold: true, anchor: 'middle' }));
+        parts.push(...block(W / 2, picH / 2 + 6, [`All ${order.length} sorted: ${picks.filter((g, j) => g === answers[order[j]]).length} right.`], 'title', { bold: true, anchor: 'middle', fill: k.ink }));
       }
       top.replaceChildren(...parts);
       credits.show([at < order.length ? pics[order[at]] : null]);
       const colParts: SVGElement[] = [];
-      o.groups.forEach((g, gi) => {
-        const x = 8 + gi * colW;
+      const rows = o.groups.map((_, gi) => picks.reduce((sum, _p, j) => sum + (answers[order[j]] === gi ? filed[order[j]].length * rowH + 5 : 0), 0));
+      const tall = rows.map((h) => listY + (bands ? h : Math.max(rowH + 5, ...rows)) - (bands && !h ? 8 : 0) + 4);
+      const topOf = (gi: number) => (bands ? tall.slice(0, gi).reduce((a, b) => a + b - 8, 0) : 0);
+      const H = topOf(ng - 1) + tall[ng - 1];
+      colsSvg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+      o.groups.forEach((_, gi) => {
+        const x = bands ? 8 : 8 + gi * colW;
+        const y0 = topOf(gi);
         colParts.push(
-          svg('rect', { x: x + 2, y: headY - 12, width: colW - 4, height: H - headY + 8, rx: 6, fill: color(gi), opacity: 0.1 }),
-          ...block(x + colW / 2, headY + 2, wrap(g.name, colW - 10, 'note', true), 'note', { bold: true, anchor: 'middle', fill: color(gi) }),
+          svg('rect', { x: x + 2, y: y0 + 9, width: colW - 4, height: tall[gi] - 17, rx: 4, fill: color(gi), opacity: 0.11 }),
+          svg('rect', { x: x + 2, y: y0 + 8, width: colW - 4, height: 3, rx: 1.5, fill: color(gi) }),
+          ...block(x + 7, y0 + headY, heads[gi], 'sub', { bold: true, fill: k.deep(color(gi)) }),
         );
-        let r = 0;
+        let y = y0 + listY;
         picks.forEach((pick, j) => {
           const i = order[j];
           if (answers[i] !== gi) return;
           const right = pick === gi;
-          const words = wrap(`${right ? '✓' : '✗'} ${o.items[i].name}`, colW - 14, 'small', true);
-          words.forEach((w, n) => colParts.push(label(x + 8, listY + (r + n) * rowH, w, { size: 'small', bold: true, fill: right ? k.color('good', 0) : k.color('bad', 0) })));
-          r += words.length;
+          const lines = [...filed[i]];
+          lines[0] = lines[0].slice(1);
+          const words = block(x + 7, y, lines, 'fine', { fill: k.ink });
+          // The mark carries the color, in the words' own text.
+          const mark = svg('tspan', { fill: k.deep(k.color(right ? 'good' : 'bad', 0)), 'font-weight': 800 });
+          mark.textContent = right ? '✓' : '✗';
+          words[0].prepend(mark);
+          colParts.push(...words);
+          y += lines.length * rowH + 5;
         });
       });
       cols.replaceChildren(...colParts);
@@ -966,13 +1022,13 @@ function idKey(env: Env): FigureFactory {
     const specimens = o.specimens ?? [];
     const pics = specimens.map((sp) => (hasPicture(sp as unknown as Record<string, unknown>) ? pictureOf(sp, env) : null));
     const picH = pics.some(Boolean) ? 170 : 0;
+    // Without pictures, the one being keyed is described over the ladder.
+    const told = picH ? [] : specimens.map((sp) => wrap(sp.hint ?? 'Something to key out', W - 24, 'text', true));
+    const toldH = told.length ? Math.max(...told.map((l) => l.length)) * lineHeight('text') + lineHeight('fine') + 14 : 0;
     const depth = keyDepth(root);
-    const rowH = 2 * lineHeight('note') + 8;
-    const titleLines = o.title ? wrap(o.title, W - 16, 'normal', true) : [];
-    const top = (titleLines.length ? titleLines.length * lineHeight('normal') + 10 : 0) + (picH ? picH + 8 : 0);
-    const H = top + depth * rowH + 34;
-    const f = frame(W, H, o.textLines ?? 3);
-    if (titleLines.length) f.svg.append(...block(W / 2, 16, titleLines, 'normal', { bold: true, anchor: 'middle' }));
+    const rowH = 2 * lineHeight('sub') + 8;
+    const f = sheetFrame(W, (picH ? picH + 8 : 0) + toldH + depth * rowH + 34, o.textLines ?? 3, k, o.title);
+    const top = f.top + (picH ? picH + 8 : 0) + toldH;
     const picG = svg('g');
     const trailG = svg('g');
     f.svg.append(picG, trailG);
@@ -982,6 +1038,9 @@ function idKey(env: Env): FigureFactory {
     const reached = new Set<string>(Array.isArray(kept.reached) ? kept.reached.filter(isStr) : []);
     let keyed = typeof kept.keyed === 'number' ? kept.keyed : t.restored ? specimens.length : 0;
     let path: number[] = [];
+    // True while the walk that just keyed one out still shows, so it stays beside its own specimen.
+    let landed = false;
+    const showing = () => Math.min(landed ? keyed - 1 : keyed, specimens.length - 1);
     const stepAt = (p: number[]): KeyStep => p.reduce((s, i) => s.choices[i].then ?? s, root);
     const choiceAt = (p: number[]): KeyChoice | undefined => {
       if (!p.length) return undefined;
@@ -996,43 +1055,55 @@ function idKey(env: Env): FigureFactory {
     f.controls.append(choiceRow, el('div.fig-row', {}, back, again));
     back.addEventListener('click', () => {
       path = path.slice(0, -1);
+      landed = false;
       show();
     });
     again.addEventListener('click', () => {
       path = [];
+      landed = false;
       show();
     });
 
     const show = () => {
-      const sp = specimens[Math.min(keyed, specimens.length - 1)];
-      const p = pics[Math.min(keyed, specimens.length - 1)];
+      const sp = specimens[showing()];
+      const p = pics[showing()];
       const pp: SVGElement[] = [];
       if (picH) {
         const y = top - picH - 8;
         pp.push(svg('rect', { x: 0, y, width: W, height: picH, fill: k.grid }));
         if (p) pp.push(image(p, 0, y, W, picH, t, 'meet'));
-        else if (sp) pp.push(label(W / 2, y + picH / 2, 'Specimen', { bold: true, anchor: 'middle' }));
+        else if (sp) pp.push(...block(W / 2, y + picH / 2, ['Specimen'], 'text', { bold: true, anchor: 'middle' }));
+      } else if (sp) {
+        const i = showing();
+        pp.push(...block(12, f.top + 18, [`Specimen ${i + 1} of ${specimens.length}`], 'fine', { soft: true }), ...block(12, f.top + 18 + lineHeight('text') + 1, told[i], 'text', { bold: true, fill: k.ink }), line(12, top - 3, W - 12, top - 3, k.grid, 1));
       }
       picG.replaceChildren(...pp);
       credits.show([p]);
       // The trail: each step taken, the choice made, and where it ended.
       const tp: SVGElement[] = [];
+      const end = choiceAt(path);
+      const ladder = (d: number, done: boolean, now: boolean, y: number) => [
+        ...(d && done ? [line(20, y - rowH + 24, 20, y + 2, k.soft, 1.3)] : []),
+        svg('circle', { cx: 20, cy: y + 13, r: 10, fill: done ? k.ink : SHEET, stroke: done ? k.ink : k.soft, 'stroke-width': now ? 2 : 1.2, ...(done || now ? {} : { 'stroke-dasharray': '3 3', opacity: 0.6 }) }),
+        ...block(20, y + 17.3, [String(d + 1)], 'fine', { bold: true, anchor: 'middle', fill: done ? k.paper : k.soft }),
+      ];
       let y = top + 4;
       let s: KeyStep = root;
       path.forEach((ci, d) => {
         const c = s.choices[ci];
-        const lines = wrap(`${d + 1}. ${c.text}`, W - 40, 'note', true).slice(0, 2);
-        tp.push(svg('circle', { cx: 14, cy: y + 6, r: 4, fill: k.color('teal', 0) }), ...block(26, y + 10, lines, 'note', { bold: true }));
-        if (d) tp.push(line(14, y - rowH + 10, 14, y + 2, k.soft, 1.2));
+        const lines = wrap(c.text, W - 52, 'sub', true).slice(0, 2);
+        tp.push(...ladder(d, true, false, y), ...block(38, y + 17.3 - ((lines.length - 1) * lineHeight('sub')) / 2, lines, 'sub', { bold: true, fill: k.ink }));
         y += rowH;
         s = c.then ?? s;
       });
-      const end = choiceAt(path);
       if (end?.name) {
-        const right = !specimens.length || end.name === specimens[keyed]?.name;
-        tp.push(...block(26, y + 12, [end.name], 'normal', { bold: true, fill: k.color(right ? 'good' : 'bad', 0) }));
-      } else if (!path.length) {
-        tp.push(label(14, y + 12, specimens.length ? `Answer each step for the one ${picH ? 'above' : 'described below'}.` : 'Answer each step to reach a name.', { size: 'note', soft: true }));
+        const right = !specimens.length || landed || end.name === specimens[keyed]?.name;
+        tp.push(line(20, y - rowH + 24, 20, y + 6, k.soft, 1.3), svg('path', { d: `M14 ${y + 5}h12l-6 8z`, fill: k.soft }), ...block(38, y + 17, wrap(end.name, W - 52, 'title', true), 'title', { bold: true, fill: k.deep(k.color(right ? 'good' : 'bad', 0)) }));
+      } else {
+        // The step waiting for its answer, and the most there could be after it.
+        tp.push(...ladder(path.length, false, true, y), ...block(38, y + 17.3, [path.length ? 'Next: answer below' : specimens.length ? 'Answer each step below' : 'Answer each step to reach a name'], 'sub', { soft: true }));
+        if (path.length) tp.push(line(20, y - rowH + 24, 20, y + 2, k.soft, 1.3));
+        for (let d = path.length + 1; d < depth; d++) tp.push(...ladder(d, false, false, y + (d - path.length) * rowH));
       }
       trailG.replaceChildren(...tp);
       back.disabled = !path.length;
@@ -1048,7 +1119,7 @@ function idKey(env: Env): FigureFactory {
         return b;
       }));
       if (specimens.length && keyed >= specimens.length) f.readout.textContent = `All ${specimens.length} keyed out. Walk the key again for any you like.`;
-      else f.readout.textContent = `${step.ask ?? 'Which fits?'}${specimens.length ? ` (${keyed + 1} of ${specimens.length}${specimens[keyed]?.hint ? `: ${specimens[keyed].hint}` : ''})` : ''}`;
+      else f.readout.textContent = `${step.ask ?? 'Which fits?'}${specimens.length ? ` (${keyed + 1} of ${specimens.length}${picH && specimens[keyed]?.hint ? `: ${specimens[keyed].hint}` : ''})` : ''}`;
     };
     function choose(i: number) {
       path = [...path, i];
@@ -1059,6 +1130,7 @@ function idKey(env: Env): FigureFactory {
           const want = specimens[keyed].name;
           if (c.name === want) {
             keyed++;
+            landed = true;
             f.readout.replaceChildren(verdict(true, `Keyed out: ${c.name}.`), c.about ?? '');
             if (keyed >= specimens.length) {
               again.textContent = 'Start again';
@@ -1211,7 +1283,7 @@ function checkClueBoard(o: Record<string, unknown>): string[] {
  * time. With "guess", step 1 asks which idea survives (the reader taps a name,
  * then locks it in, and the guessed card is marked). Then one button shows
  * the next clue: its row opens in the list, the ideas it rules out are crossed
- * through with the clue's name on them, and the text box says what it ruled
+ * through with the clue's number on them, and the text box says what it ruled
  * out and how many ideas are left. Clues not yet shown sit as dashed rows, so
  * the reader sees how many are to come. "clues" is done once every clue is
  * shown; a last button starts the clues again.
@@ -1221,22 +1293,32 @@ function clueBoard(env: Env): FigureFactory {
   return live<ClueBoardOptions>(['clues'], checkClueBoard, (o, t) => {
     const ni = o.ideas.length;
     const nc = o.clues.length;
-    const perRow = ni <= 4 ? ni : 3;
-    const rows = Math.ceil(ni / perRow);
-    const cardW = (W - 16 - (perRow - 1) * 8) / perRow;
-    const nameLines = o.ideas.map((it) => wrap(it.name, cardW - 14, 'note', true));
-    const textLines = o.ideas.map((it) => (it.text ? wrap(it.text, cardW - 14, 'small') : []));
-    const stepY = 18;
-    const cardsY = 30;
-    const cardH = 24 + Math.max(...nameLines.map((l, i) => l.length * lineHeight('note') + textLines[i].length * lineHeight('small'))) + lineHeight('small') + 6;
-    const cluesY = cardsY + rows * (cardH + 8) + 10;
+    const small = lineHeight('fine');
+    // As many cards to a row as takes the least height, with no word wider than its card.
+    const layouts = [...new Set([Math.min(ni, 4), 3, 2])].filter((per) => per <= ni).map((perRow) => {
+      const cardW = (W - 16 - (perRow - 1) * 7) / perRow;
+      const nameLines = o.ideas.map((it) => wrap(it.name, cardW - 14, 'sub', true));
+      const textLines = o.ideas.map((it) => (it.text ? wrap(it.text, cardW - 14, 'fine') : []));
+      const cardH = 14 + Math.max(...nameLines.map((l, i) => l.length * lineHeight('sub') + textLines[i].length * small)) + small * (o.guess ? 2 : 1);
+      const rows = Math.ceil(ni / perRow);
+      const wide = nameLines.flat().some((l) => textWidth(l, 'sub', true) > cardW - 10) || textLines.flat().some((l) => textWidth(l, 'fine') > cardW - 10);
+      return { perRow, cardW, nameLines, textLines, cardH, tall: rows * (cardH + 7) * (cardW < 100 && textLines.some((l) => l.length > 4) ? 1.2 : 1) + (wide ? 1000 : 0), cluesY: 32 + rows * (cardH + 7) + 5 };
+    });
+    const { perRow, cardW, nameLines, textLines, cardH, cluesY } = layouts.reduce((a, b) => (b.tall < a.tall ? b : a));
+    const cardsY = 32;
     const rules = o.clues.map((c) => c.rules.map((r) => ideaIndex(o.ideas, r)));
     const outNames = (c: number) => rules[c].map((i) => o.ideas[i].name);
-    const clueLines = o.clues.map((c, i) => wrap(`Clue ${i + 1}, ${c.name}${c.text ? `: ${c.text}` : ''}`, W - 40, 'note'));
-    const ruleLines = o.clues.map((_, c) => wrap(rules[c].length ? `Rules out ${joinNames(outNames(c))}` : 'Rules out nothing new', W - 40, 'small'));
-    const rowH = (c: number) => 12 + Math.max(clueLines[c].length * lineHeight('note') + ruleLines[c].length * lineHeight('small'), 2 * lineHeight('note'));
-    const H = cluesY + 18 + o.clues.reduce((a, _, c) => a + rowH(c) + 6, 0) + 4;
-    const f = frame(W, H, o.textLines ?? 4);
+    // Each clue's name, then what it found, then what that rules out.
+    const headLines = o.clues.map((c, i) => wrap(`${i + 1}. ${c.name}`, W - 84, 'sub', true));
+    const clueLines = o.clues.map((c) => (c.text ? wrap(c.text, W - 36, 'fine') : []));
+    const ruleLines = o.clues.map((_, c) => wrap(rules[c].length ? `Rules out ${joinNames(outNames(c))}` : 'Rules out nothing new', W - 36, 'fine', true));
+    const rowH = (c: number) => 13 + headLines[c].length * lineHeight('sub') + (clueLines[c].length + ruleLines[c].length) * small;
+    const shutH = 25;
+    // While the guess is open the clues are a list of names, to leave the screen for the choices.
+    const fullH = cluesY + o.clues.reduce((a, _, c) => a + rowH(c) + 5, 0) + 5;
+    const guessH = cluesY + nc * (shutH + 5) + 5;
+    const f = frame(W, fullH, o.textLines ?? 4);
+    ground(f.svg);
     const g = svg('g');
     f.svg.append(g);
     const kept = Array.isArray(t.kept) ? t.kept : null;
@@ -1254,45 +1336,52 @@ function clueBoard(env: Env): FigureFactory {
     const paint = () => {
       const parts: SVGElement[] = [];
       // Where the reader is: the steps across the top, the current one bold.
-      const steps = [...(o.guess ? ['Guess'] : []), 'Show the clues', 'What is left'];
+      const asking = !!o.guess && !open();
+      f.svg.setAttribute('viewBox', `0 0 ${W} ${asking ? guessH : fullH}`);
+      const steps = [...(o.guess ? ['Guess'] : []), `Clues, ${shown} of ${nc} shown`, 'What is left'];
       const now = o.guess ? step() : step() - 1;
+      let sx = 10;
       steps.forEach((name, i) => {
-        const x = 8 + i * (W - 16) / steps.length;
-        parts.push(svg('circle', { cx: x + 7, cy: stepY - 4, r: 7, fill: i === now ? k.ink : i < now ? k.color('good', 0) : k.paper, stroke: i <= now ? 'none' : k.soft, 'stroke-width': 1 }));
-        parts.push(label(x + 7, stepY, i < now ? '✓' : String(i + 1), { size: 'small', anchor: 'middle', bold: true, fill: i <= now ? k.paper : k.soft }));
-        parts.push(label(x + 19, stepY, name, { size: 'small', bold: i === now, fill: i === now ? k.ink : k.soft }));
+        const done = i < now;
+        parts.push(
+          svg('circle', { cx: sx + 8, cy: 17, r: 8, fill: i === now ? k.ink : done ? k.deep(k.color('good', 0)) : 'none', stroke: i <= now ? 'none' : k.soft, 'stroke-width': 1.2 }),
+          ...block(sx + 8, 21.3, [done ? '✓' : String(i + 1)], 'fine', { anchor: 'middle', bold: true, fill: i <= now ? k.paper : k.soft }),
+          ...block(sx + 21, 21.3, [name], 'fine', { bold: i === now, fill: i === now ? k.ink : k.soft }),
+        );
+        sx += 21 + textWidth(name, 'fine', true) + 18;
       });
+      const [good, bad] = [k.deep(k.color('good', 0)), k.deep(k.color('bad', 0))];
       o.ideas.forEach((_, i) => {
-        const x = 8 + (i % perRow) * (cardW + 8);
-        const y = cardsY + Math.floor(i / perRow) * (cardH + 8);
+        const x = 8 + (i % perRow) * (cardW + 7);
+        const y = cardsY + Math.floor(i / perRow) * (cardH + 7);
         const by = ruledBy(i);
         const ok = by < 0;
         const fresh = !ok && by === shown - 1;
-        parts.push(svg('rect', { x, y, width: cardW, height: cardH, rx: 6, fill: ok ? k.paper : k.grid, stroke: ok ? (shown === nc ? k.color('good', 0) : k.soft) : k.color('bad', 0), 'stroke-width': fresh || (ok && shown === nc) ? 2.5 : 1 }));
-        if (i === guessed) parts.push(label(x + cardW - 6, y + 12, 'your guess', { size: 'small', anchor: 'end', bold: true, fill: k.ink }));
-        const top = y + 17 + (i === guessed ? 8 : 0);
-        parts.push(...block(x + 7, top, nameLines[i], 'note', { bold: true, fill: ok ? k.ink : k.soft }));
-        parts.push(...block(x + 7, top + nameLines[i].length * lineHeight('note'), textLines[i], 'small', { soft: true }));
-        const tag = ok ? (shown ? 'still fits' : '') : `out: clue ${by + 1}`;
-        if (tag) parts.push(label(x + 7, y + cardH - 7, tag, { size: 'small', bold: true, fill: k.color(ok ? 'good' : 'bad', 0) }));
-        if (!ok) parts.push(line(x + 5, y + 5, x + cardW - 5, y + cardH - 5, k.color('bad', 0), 1.5, { opacity: 0.5 }));
+        const last = ok && shown === nc;
+        parts.push(svg('rect', { x, y, width: cardW, height: cardH, rx: 5, fill: ok ? k.paper : k.grid, 'fill-opacity': ok ? 0.85 : 0.5, stroke: last ? good : fresh ? bad : k.soft, 'stroke-width': fresh || last ? 2 : 0.9, 'stroke-opacity': fresh || last ? 1 : 0.6 }));
+        const top = y + 17;
+        const name = block(x + 7, top, nameLines[i], 'sub', { bold: true, fill: ok ? k.ink : k.soft });
+        if (!ok) for (const e of name) e.style.textDecoration = 'line-through';
+        parts.push(...name, ...block(x + 7, top + nameLines[i].length * lineHeight('sub'), textLines[i], 'fine', { soft: true }));
+        const foot = y + cardH - 6;
+        if (i === guessed) parts.push(...block(x + 7, foot - small, ['your guess'], 'fine', { bold: true, fill: k.ink }));
+        const tag = ok ? (shown ? '✓ still fits' : '') : `✗ out: clue ${by + 1}`;
+        if (tag) parts.push(...block(x + 7, foot, [tag], 'fine', { bold: true, fill: ok ? good : bad }));
       });
-      parts.push(label(8, cluesY + 6, `The clues, ${shown} of ${nc} shown`, { size: 'small', bold: true, fill: k.soft }));
-      let y = cluesY + 16;
-      o.clues.forEach((_, c) => {
-        const h = rowH(c);
-        const open_ = c < shown;
-        const newest = open_ && c === shown - 1;
-        parts.push(svg('rect', { x: 8, y, width: W - 16, height: h, rx: 6, fill: open_ ? k.paper : k.grid, 'fill-opacity': open_ ? 1 : 0.35, stroke: open_ ? k.ink : k.soft, 'stroke-width': newest ? 2 : 1, 'stroke-dasharray': open_ ? 'none' : '4 3' }));
-        if (newest) parts.push(label(W - 16, y + 14, 'new', { size: 'small', anchor: 'end', bold: true, fill: k.color('bad', 0) }));
+      let y = cluesY;
+      o.clues.forEach((c, i) => {
+        const h = asking ? shutH : rowH(i);
+        const open_ = i < shown;
+        const newest = open_ && i === shown - 1;
+        parts.push(svg('rect', { x: 8, y, width: W - 16, height: h, rx: 5, fill: open_ ? k.paper : 'none', 'fill-opacity': 0.85, stroke: newest ? k.ink : k.soft, 'stroke-width': newest ? 1.6 : 0.9, 'stroke-opacity': newest ? 1 : 0.6, 'stroke-dasharray': open_ ? 'none' : '4 3' }));
+        parts.push(...block(18, y + 17, open_ ? headLines[i] : [`${i + 1}. ${c.name}`], 'sub', { bold: open_, fill: open_ ? k.ink : k.soft }));
+        const tag = newest ? 'new' : open_ ? '' : i === shown && step() === 1 ? 'next' : 'not shown yet';
+        if (tag && textWidth(`${i + 1}. ${c.name}`, 'sub', open_) + textWidth(tag, 'fine') < W - 50) parts.push(...block(W - 18, y + 17, [tag], 'fine', { anchor: 'end', bold: newest, fill: newest ? k.ink : k.soft }));
         if (open_) {
-          parts.push(...block(18, y + 16, clueLines[c], 'note', { bold: newest }));
-          parts.push(...block(18, y + 16 + clueLines[c].length * lineHeight('note'), ruleLines[c], 'small', { bold: true, fill: k.color('bad', 0) }));
-        } else {
-          parts.push(label(18, y + 16, `Clue ${c + 1}, ${o.clues[c].name}`, { size: 'note', fill: k.soft }));
-          parts.push(label(18, y + 16 + lineHeight('note'), c === shown && step() === 1 ? 'Next: tap the button below to show it' : 'Not shown yet', { size: 'small', fill: k.soft }));
+          const at = y + 17 + headLines[i].length * lineHeight('sub');
+          parts.push(...block(18, at, clueLines[i], 'fine', { fill: k.ink }), ...block(18, at + clueLines[i].length * small, ruleLines[i], 'fine', { bold: true, fill: rules[i].length ? bad : k.soft }));
         }
-        y += h + 6;
+        y += h + 5;
       });
       g.replaceChildren(...parts);
       next.textContent = shown < nc ? `Show clue ${shown + 1}: ${o.clues[shown].name}` : 'Start the clues again';
@@ -1387,33 +1476,44 @@ function loop(env: Env): FigureFactory {
   return live<LoopOptions>(['round', 'next'], checkLoop(k), (o, t) => {
     const n = o.stages.length;
     const build = t.goal === 'next';
-    const titleLines = o.title ? wrap(o.title, W - 16, 'normal', true) : [];
-    const top = titleLines.length ? titleLines.length * lineHeight('normal') + 10 : 0;
-    const boxLines = o.stages.map((s) => wrap(s.name, 104, 'note', true));
-    const boxH = (i: number) => boxLines[i].length * lineHeight('note') + (o.stages[i].note ? lineHeight('small') : 0) + 12;
-    const boxW = (i: number) => Math.max(...boxLines[i].map((l) => textWidth(l, 'note', true)), o.stages[i].note ? textWidth(o.stages[i].note!, 'small') : 0) + 18;
-    const rx = 140;
-    const ry = n <= 4 ? 78 : 96;
+    const boxLines = o.stages.map((s) => wrap(s.name, n > 6 ? 84 : 104, 'sub', true));
+    const boxH = (i: number) => boxLines[i].length * lineHeight('sub') + (o.stages[i].note ? lineHeight('fine') : 0) + 14;
+    const boxW = (i: number) => Math.max(...boxLines[i].map((l) => textWidth(l, 'sub', true)), o.stages[i].note ? textWidth(o.stages[i].note!, 'fine') : 0) + 20;
+    const tall = Math.max(...o.stages.map((_, i) => boxH(i)));
+    const wide = Math.max(...o.stages.map((_, i) => boxW(i)));
+    const rx = Math.min(146, (W - 12 - wide) / 2);
+    const ry = n <= 4 ? 100 : n <= 6 ? 122 : 150;
+    const H = 2 * ry + tall + 24;
+    const f = sheetFrame(W, H, o.textLines ?? 3, k, o.title);
     const cx = W / 2;
-    const cy = top + ry + 26;
-    const H = cy + ry + 30;
-    const at = o.stages.map((_, i) => {
-      const a = -Math.PI / 2 + (2 * Math.PI * i) / n;
-      return { x: cx + rx * Math.cos(a), y: cy + ry * Math.sin(a) };
-    });
-    const f = frame(W, H, o.textLines ?? 3);
-    if (titleLines.length) f.svg.append(...block(W / 2, 16, titleLines, 'normal', { bold: true, anchor: 'middle' }));
-    if (o.middle) f.svg.append(...block(cx, cy + 4, wrap(o.middle, 90, 'note', true), 'note', { bold: true, soft: true, anchor: 'middle' }));
+    const cy = f.top + H / 2;
+    const angle = (i: number) => -Math.PI / 2 + (2 * Math.PI * i) / n;
+    const on = (a: number, m = 1) => ({ x: cx + rx * m * Math.cos(a), y: cy + ry * m * Math.sin(a) });
+    const at = o.stages.map((_, i) => on(angle(i)));
+    if (o.middle) {
+      const words = wrap(o.middle, 90, 'sub', true);
+      f.svg.append(...block(cx, cy + 4 - ((words.length - 1) * lineHeight('sub')) / 2, words, 'sub', { bold: true, soft: true, anchor: 'middle' }));
+    }
     const arrowsG = svg('g');
     const boxesG = svg('g');
     f.svg.append(arrowsG, boxesG);
 
-    // Where a line from a box's centre toward (dx, dy) leaves the box.
-    const edge = (i: number, dx: number, dy: number) => {
-      const hw = boxW(i) / 2 + 4;
-      const hh = boxH(i) / 2 + 4;
-      const s = Math.min(dx ? hw / Math.abs(dx) : Infinity, dy ? hh / Math.abs(dy) : Infinity);
-      return { x: at[i].x + dx * s, y: at[i].y + dy * s };
+    // Each arrow runs round the loop from the edge of one box to the edge of the next.
+    const inBox = (i: number, p: { x: number; y: number }, pad: number) => Math.abs(p.x - at[i].x) < boxW(i) / 2 + pad && Math.abs(p.y - at[i].y) < boxH(i) / 2 + pad;
+    const arc = (i: number, width: number, color: string): SVGElement => {
+      const j = (i + 1) % n;
+      let [a, b] = [angle(i), angle(i + 1)];
+      while (inBox(i, on(a), 3) && a < b) a += 0.01;
+      while (inBox(j, on(b), 5) && b > a) b -= 0.01;
+      const tip = on(b);
+      // The head points the way the last of the line runs.
+      const head = Math.min(b - a, 11 / Math.hypot(rx * Math.sin(b), ry * Math.cos(b)));
+      const base = on(b - head);
+      const [ux, uy] = [(tip.x - base.x) / 11, (tip.y - base.y) / 11];
+      const d = Array.from({ length: 21 }, (_, q) => on(a + ((b - head * 0.8 - a) * q) / 20)).map((p, q) => `${q ? 'L' : 'M'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join('');
+      return svg('g', {},
+        svg('path', { d, fill: 'none', stroke: color, 'stroke-width': width, 'stroke-linecap': 'round' }),
+        svg('polygon', { points: `${tip.x},${tip.y} ${base.x - uy * 5},${base.y + ux * 5} ${base.x + uy * 5},${base.y - ux * 5}`, fill: color }));
     };
     const kept = (isRecord(t.kept) ? t.kept : {}) as { seen?: number[]; built?: number; misses?: number };
     const seen = new Set<number>(Array.isArray(kept.seen) ? kept.seen.filter((i) => Number.isInteger(i) && i >= 0 && i < n) : t.restored ? o.stages.map((_, i) => i) : []);
@@ -1426,24 +1526,15 @@ function loop(env: Env): FigureFactory {
       const ap: SVGElement[] = [];
       o.stages.forEach((s, i) => {
         if (build && i >= built) return;
-        const j = (i + 1) % n;
-        const dx = at[j].x - at[i].x;
-        const dy = at[j].y - at[i].y;
-        const len = Math.hypot(dx, dy);
-        const a = edge(i, dx / len, dy / len);
-        const b = edge(j, -dx / len, -dy / len);
         const lit = !build && i === current;
-        ap.push(arrow(a.x, a.y, b.x, b.y, lit ? k.ink : k.soft, lit ? 2.2 : 1.5));
+        ap.push(arc(i, lit ? 2.4 : 1.3, lit ? k.ink : k.soft));
         if (s.how) {
-          // The words sit beside the arrow's middle, on the side toward the middle of the loop.
-          const mx = (a.x + b.x) / 2;
-          const my = (a.y + b.y) / 2;
-          const centred = Math.abs(mx - cx) < 30;
-          const anchor = centred ? 'middle' : mx > cx ? 'end' : undefined;
-          const ix = centred ? mx : mx > cx ? mx - 8 : mx + 8;
-          const words = wrap(s.how, 96, 'small');
-          const iy = centred ? my + (my < cy ? 14 : -6 - (words.length - 1) * lineHeight('small')) : my - ((words.length - 1) * lineHeight('small')) / 2 + 3;
-          ap.push(...block(ix, iy, words, 'small', { anchor, soft: !lit, bold: lit }));
+          // The words sit inside the loop, beside the middle of their arrow.
+          const a = angle(i + 0.5);
+          const side = Math.abs(Math.cos(a)) > 0.8 ? Math.sign(Math.cos(a)) : 0;
+          const words = wrap(s.how, side ? 100 : 90, 'fine', lit);
+          const p = side ? { x: on(a).x - side * 10, y: on(a).y } : on(a, n > 6 ? 0.66 : 0.58);
+          ap.push(...block(p.x, p.y + 4 - ((words.length - 1) * lineHeight('fine')) / 2, words, 'fine', { anchor: side > 0 ? 'end' : side < 0 ? undefined : 'middle', bold: lit, fill: lit ? k.ink : k.soft }));
         }
       });
       arrowsG.replaceChildren(...ap);
@@ -1455,20 +1546,16 @@ function loop(env: Env): FigureFactory {
         const lit = i === current;
         const g = svg('g');
         g.append(
-          svg('rect', { x: at[i].x - w / 2, y: at[i].y - h / 2, width: w, height: h, rx: 7, fill: c, opacity: lit ? 1 : 0.85, stroke: lit ? k.ink : 'none', 'stroke-width': 2.5 }),
-          ...haloBlock(at[i].x, at[i].y - h / 2 + 15, boxLines[i], s.note),
+          svg('rect', { x: at[i].x - w / 2, y: at[i].y - h / 2, width: w, height: h, rx: 6, fill: k.paper }),
+          svg('rect', { x: at[i].x - w / 2, y: at[i].y - h / 2, width: w, height: h, rx: 6, fill: c, 'fill-opacity': lit ? 0.42 : 0.2, stroke: lit ? k.ink : c, 'stroke-width': lit ? 2.4 : 1.3 }),
+          ...block(at[i].x, at[i].y - h / 2 + 17.5, boxLines[i], 'sub', { bold: true, anchor: 'middle', fill: k.ink }),
+          ...(s.note ? block(at[i].x, at[i].y - h / 2 + 17 + boxLines[i].length * lineHeight('sub'), [s.note], 'fine', { anchor: 'middle', fill: k.ink }) : []),
         );
         if (!build) tappable(g, s.name, () => visit(i));
         bp.push(g);
       });
       boxesG.replaceChildren(...bp);
       next.style.display = build ? 'none' : '';
-    };
-    const haloBlock = (x: number, y: number, lines: string[], noteText?: string): SVGElement[] => {
-      const out: SVGElement[] = [];
-      lines.forEach((l, li) => out.push(...haloLabel(x, y + li * lineHeight('note'), l, k, { anchor: 'middle' })));
-      if (noteText) out.push(label(x, y + lines.length * lineHeight('note') - 2, noteText, { size: 'small', anchor: 'middle', fill: k.ink }));
-      return out;
     };
     function visit(i: number) {
       current = i;
@@ -1599,10 +1686,11 @@ function regroup(env: Env): FigureFactory {
   return live<RegroupOptions>(['switched'], checkRegroup(k), (o, t) => {
     const leaves = leafLabels(o.views[0].root);
     const hasNote = o.views.some((v) => JSON.stringify(v.root).includes('"note"'));
-    const gap = hasNote ? 30 : 19;
-    const top = 40;
-    const H = top + leaves.length * gap + 4;
+    const gap = hasNote ? 33 : 23;
+    const top = 48;
+    const H = top + leaves.length * gap + (hasNote ? 6 : -4);
     const f = frame(W, H, o.textLines ?? 3);
+    ground(f.svg);
     const g = svg('g');
     f.svg.append(g);
     // A leaf's colour, from the first view that gives it one, so it stays the same in every view.
@@ -1638,7 +1726,8 @@ function regroup(env: Env): FigureFactory {
       const v = o.views[view];
       const levels = Math.max(1, treeDepth(v.root));
       const colX = (d: number) => 14 + ((labelX - 22) * d) / levels;
-      const parts: SVGElement[] = [...block(10, 18, wrap(v.title ?? v.label, W - 20, 'normal', true).slice(0, 1), 'normal', { bold: true })];
+      const parts: SVGElement[] = [...block(12, 23, wrap(v.title ?? v.label, W - 20, 'title', true).slice(0, 1), 'title', { bold: true, fill: k.ink })];
+      const over: SVGElement[] = [];
       const kin = kinOf(v.root);
       let row = 0;
       const place = (n: TreeNode, d: number): number => {
@@ -1648,23 +1737,30 @@ function regroup(env: Env): FigureFactory {
           const followed = n.label === o.follow;
           const near = kin.has(n.label);
           parts.push(
-            line(colX(d), y, labelX - 4, y, c, followed ? 3 : 2),
-            svg('circle', { cx: labelX - 4, cy: y, r: followed ? 4.5 : 3, fill: c }),
-            label(labelX + 4, y + 4, n.label, { size: 'note', bold: !o.follow || near, fill: o.follow && !near ? k.soft : c }),
+            line(colX(d), y, labelX - 4, y, c, followed ? 3 : 1.8),
+            svg('circle', { cx: labelX - 4, cy: y, r: followed ? 5.5 : 3.6, fill: c }),
+            ...block(labelX + 6, y + 4.3, [n.label], 'sub', { bold: !o.follow || near, fill: o.follow && !near ? k.soft : k.deep(c) }),
           );
-          if (n.note) parts.push(label(labelX + 4, y + 16, n.note, { size: 'small', soft: true }));
+          if (n.note) parts.push(...block(labelX + 6, y + 17.5, [n.note], 'fine', { soft: true }));
           return y;
         }
         const ys = n.children.map((ch) => place(ch, d + 1));
         const x = colX(d);
-        parts.push(line(x, Math.min(...ys), x, Math.max(...ys), k.ink, 1.5));
-        for (const yk of ys) parts.push(line(x, yk, colX(d + 1), yk, k.ink, 1.5));
-        if (n.label) parts.push(label(x + 4, Math.min(...ys) - 5, n.label, { size: 'small', bold: true, fill: n.color ? k.color(n.color, 0) : k.soft, halo: k.paper }));
+        parts.push(line(x, Math.min(...ys), x, Math.max(...ys), k.ink, 1.3));
+        for (const yk of ys) parts.push(line(x, yk, colX(d + 1), yk, k.ink, 1.3));
+        if (n.label) {
+          // A long one starts further left, to stop short of the leaves.
+          const from = Math.max(8, Math.min(x + 4, labelX - 12 - textWidth(n.label, 'fine', true)));
+          const name = block(from, Math.min(...ys) - 5, [n.label], 'fine', { bold: true, fill: n.color ? k.deep(k.color(n.color, 0)) : k.soft })[0];
+          for (const [key, v] of Object.entries({ stroke: SHEET, 'stroke-width': 3, 'paint-order': 'stroke' })) name.setAttribute(key, String(v));
+          over.push(name);
+        }
         return (Math.min(...ys) + Math.max(...ys)) / 2;
       };
       const y0 = place(v.root, 0);
-      parts.push(line(6, y0, 14, y0, k.ink, 1.5));
-      g.replaceChildren(...parts);
+      parts.push(line(6, y0, 14, y0, k.ink, 1.3));
+      // Group names over every line.
+      g.replaceChildren(...parts, ...over);
       buttons.forEach((b, i) => {
         b.classList.toggle('on', i === view);
         b.setAttribute('aria-pressed', String(i === view));
@@ -1750,16 +1846,14 @@ function multiKey(env: Env, o: IdKeyOptions, t: Task): HTMLElement {
   const withPics = pics.some(Boolean);
   const perRow = withPics ? (n <= 6 ? 3 : 4) : n <= 4 ? 2 : 3;
   const cardW = (W - 16 - (perRow - 1) * 6) / perRow;
-  const nameLines = taxa.map((tx) => wrap(tx.name, cardW - 10, 'note', true).slice(0, 2));
+  const nameLines = taxa.map((tx) => wrap(tx.name, cardW - 10, 'sub', true).slice(0, 2));
   const imgH = withPics ? Math.round(cardW * 0.62) : 0;
-  const cardH = imgH + 8 + Math.max(...nameLines.map((l) => l.length)) * lineHeight('note') + 4;
-  const titleLines = o.title ? wrap(o.title, W - 16, 'normal', true) : [];
+  const nameH = Math.max(...nameLines.map((l) => l.length)) * lineHeight('sub');
+  const cardH = imgH + nameH + 13;
   const specH = specPics.some(Boolean) ? 150 : 0;
-  const top = (titleLines.length ? titleLines.length * lineHeight('normal') + 10 : 4) + (specH ? specH + 8 : 0);
   const rows = Math.ceil(n / perRow);
-  const H = top + rows * (cardH + 6);
-  const f = frame(W, H, o.textLines ?? 3);
-  if (titleLines.length) f.svg.append(...block(W / 2, 16, titleLines, 'normal', { bold: true, anchor: 'middle' }));
+  const f = sheetFrame(W, (specH ? specH + 8 : 8) + rows * (cardH + 6) + 4, o.textLines ?? 3, k, o.title);
+  const top = f.top + (specH ? specH + 8 : o.title ? 2 : 8);
   const specG = svg('g');
   const cardsG = svg('g');
   f.svg.append(specG, cardsG);
@@ -1804,7 +1898,7 @@ function multiKey(env: Env, o: IdKeyOptions, t: Task): HTMLElement {
       const y = top - specH - 8;
       sp2.push(svg('rect', { x: 0, y, width: W, height: specH, fill: k.grid }));
       if (sPic) sp2.push(image(sPic, 0, y, W, specH, t, 'meet'));
-      else if (sp) sp2.push(label(W / 2, y + specH / 2, 'Specimen', { bold: true, anchor: 'middle' }));
+      else if (sp) sp2.push(...block(W / 2, y + specH / 2, ['Specimen'], 'text', { bold: true, anchor: 'middle' }));
     }
     specG.replaceChildren(...sp2);
     const cp: SVGElement[] = [];
@@ -1812,11 +1906,14 @@ function multiKey(env: Env, o: IdKeyOptions, t: Task): HTMLElement {
       const x = 8 + (i % perRow) * (cardW + 6);
       const y = top + Math.floor(i / perRow) * (cardH + 6);
       const on = left[i];
-      const g = svg('g', { opacity: on ? 1 : 0.22 });
-      g.append(svg('rect', { x, y, width: cardW, height: cardH, rx: 6, fill: k.paper, stroke: on ? k.ink : k.soft, 'stroke-width': on ? 1.5 : 1 }));
+      const g = svg('g', { opacity: on ? 1 : 0.4 });
+      g.append(svg('rect', { x, y, width: cardW, height: cardH, rx: 5, fill: on ? k.paper : 'none', stroke: on ? k.ink : k.soft, 'stroke-width': on ? 1.3 : 0.9, ...(on ? {} : { 'stroke-dasharray': '4 3' }) }));
       const p = pics[i];
       if (p) g.append(svg('rect', { x: x + 3, y: y + 3, width: cardW - 6, height: imgH, fill: k.grid }), image(p, x + 3, y + 3, cardW - 6, imgH, t));
-      g.append(...block(x + cardW / 2, y + imgH + 4 + lineHeight('note'), nameLines[i], 'note', { bold: true, anchor: 'middle' }));
+      const first = y + imgH + (cardH - imgH) / 2 + 4.3 - ((nameLines[i].length - 1) * lineHeight('sub')) / 2;
+      const name = block(x + cardW / 2, first, nameLines[i], 'sub', { bold: on, anchor: 'middle', fill: k.ink });
+      if (!on) for (const e of name) e.style.textDecoration = 'line-through';
+      g.append(...name);
       cp.push(g);
     });
     cardsG.replaceChildren(...cp);

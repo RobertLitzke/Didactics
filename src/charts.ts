@@ -19,6 +19,7 @@
 import { el, svg } from './dom';
 import { label, line, still } from './draw';
 import type { FigureFactory, FigureHandle, Options } from './figure';
+import { deep, ground, SHEET } from './sheet';
 import { height as sayHeight, length as sayLength, type Units } from './units';
 
 /** The ids the charts go by in a lesson's blocks. */
@@ -141,8 +142,8 @@ export interface PlateOptions extends Framing {
 
 // ---- Text --------------------------------------------------------------------
 
-/** `text`, `sub` and `fine` are the still charts' sizes, read at a phone's width; the live charts are still laid out for the smaller three. */
-const SIZE = { normal: 11, note: 10, small: 9, title: 15, text: 13, sub: 12.4, fine: 11.6 } as const;
+/** `title`, `text`, `sub` and `fine` are the charts' sizes, none under 11 px on a phone; the smaller three are kept for drawings of a course's own. */
+const SIZE = { normal: 11, note: 10, small: 9, title: 15, text: 13, sub: 12.4, fine: 12.1 } as const;
 export type Size = keyof typeof SIZE;
 
 /** About how wide a run of text is: system fonts average a little over half their size. */
@@ -176,8 +177,9 @@ export function block(x: number, y: number, lines: string[], size: Size, style: 
   }
   return lines.map((t, i) => {
     const e = label(x, y + i * lineHeight(size), t, style);
-    e.style.fontSize = `${SIZE[size]}px`;
-    if (size === 'title') e.style.cssText = `font: 700 ${SIZE.title}px var(--head, var(--font))`;
+    const px = `calc(${SIZE[size]}px * var(--type, 1))`;
+    if (size === 'title') e.style.cssText = `font: 700 ${px} var(--head, var(--font))`;
+    else e.style.fontSize = px;
     return e;
   });
 }
@@ -191,6 +193,8 @@ export interface Kit {
   paper: string;
   grid: string;
   isColor: (name: string) => boolean;
+  /** A color dark enough to carry words and thin lines on the ground, its hue kept. */
+  deep: (color: string) => string;
 }
 
 export function kit(palette: Readonly<Record<string, string>>): Kit {
@@ -204,31 +208,8 @@ export function kit(palette: Readonly<Record<string, string>>): Kit {
     paper: all.paper,
     grid: all.grid,
     isColor,
+    deep: (c) => deep(c, all.ink),
   };
-}
-
-/** The ground every still chart stands on: warm paper, a little darker at the foot, with a film of grain. */
-const GROUND = ['#fbf1dc', '#f1e0c6'] as const;
-let grainTile: string | undefined;
-/** One small square of grain, painted once and laid as a background; nothing where there is no canvas. */
-function grain(): string {
-  if (grainTile !== undefined) return grainTile;
-  grainTile = '';
-  const c = typeof document === 'undefined' ? null : document.createElement('canvas');
-  const g = c?.getContext?.('2d');
-  if (!c || !g?.createImageData) return grainTile;
-  c.width = c.height = 160;
-  const im = g.createImageData(160, 160);
-  let seed = 77;
-  const rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  for (let i = 0; i < im.data.length; i += 4) {
-    const v = rng() + rng() - 1;
-    const up = v > 0 ? 255 : 0;
-    im.data.set([up, up * 0.95, up * 0.85, Math.abs(v) ** 1.5 * (v > 0 ? 17 : 31)], i);
-  }
-  g.putImageData(im, 0, 0);
-  grainTile = `url(${c.toDataURL()}), `;
-  return grainTile;
 }
 
 /** The drawing, its title on top, its note underneath; `draw` lays out from `top` and returns where it ended. */
@@ -258,10 +239,7 @@ function chart(k: Kit, o: Framing, draw: (s: SVGSVGElement, top: number) => numb
   }
   const h = Math.ceil(y + 10);
   const d = still(W, h);
-  d.svg.classList.add('fig-chart');
-  d.svg.style.background = `${grain()}linear-gradient(${GROUND[0]}, ${GROUND[1]})`;
-  // One grain to a device pixel.
-  if (grain()) d.svg.style.backgroundSize = `${160 / Math.min(2, globalThis.devicePixelRatio || 1)}px, auto`;
+  ground(d.svg);
   d.svg.append(...Array.from(s.childNodes));
   if (alt) d.svg.setAttribute('aria-label', alt);
   return { node: d.node };
@@ -316,14 +294,15 @@ export function sayValue(v: number, o: ScaleOptions, units: Units): string {
   return `${v.toLocaleString('en-US')}${o.unit ? ` ${o.unit}` : ''}`;
 }
 
-export function drawScale(k: Kit, units: Units, o: ScaleOptions): FigureHandle {
+/** `hide` is an item still to be guessed: its bar is a dashed box of no particular length, and the others are drawn as if it were not there. */
+export function drawScale(k: Kit, units: Units, o: ScaleOptions, hide = -1): FigureHandle {
   return chart(k, o, (s, top) => {
-    const says = o.items.map((it) => it.says ?? sayValue(it.value, o, units));
+    const says = o.items.map((it, i) => wrap(i === hide ? '?' : (it.says ?? sayValue(it.value, o, units)), 128, 'sub', true));
     const labels = o.items.map((it) => wrap(it.label, 138, 'sub', it.bold));
     const labelW = Math.min(138, Math.max(...labels.flatMap((ls, i) => ls.map((t) => textWidth(t, 'sub', o.items[i].bold) + 2))));
     const x0 = 12 + labelW + 8;
-    const room = W - x0 - Math.max(...says.map((t) => textWidth(t, 'sub', true))) - 16;
-    const values = o.items.map((it) => it.value);
+    const room = W - x0 - Math.max(...says.flat().map((t) => textWidth(t, 'sub', true))) - 16;
+    const values = o.items.filter((_, i) => i !== hide).map((it) => it.value);
     const hi = Math.max(...values);
     let len: (v: number) => number;
     const ticks: number[] = [];
@@ -336,15 +315,15 @@ export function drawScale(k: Kit, units: Units, o: ScaleOptions): FigureHandle {
     let y = top;
     const bars: SVGElement[] = [];
     o.items.forEach((it, i) => {
-      const rowH = Math.max(29, labels[i].length * lineHeight('sub') + 10);
+      const rowH = Math.max(29, Math.max(labels[i].length, says[i].length) * lineHeight('sub') + 10);
       const c = k.color(it.color, i);
-      const w = Math.max(3, len(it.value));
+      const w = i === hide ? 34 : Math.max(3, len(it.value));
       const mid = y + rowH / 2;
-      const first = mid + 4 - ((labels[i].length - 1) * lineHeight('sub')) / 2;
+      const first = (lines: string[]) => mid + 4 - ((lines.length - 1) * lineHeight('sub')) / 2;
       bars.push(
-        ...block(x0 - 8, first, labels[i], 'sub', { anchor: 'end', bold: it.bold, fill: it.color && it.bold ? c : k.ink }),
-        svg('path', { d: `M${x0} ${mid - 10}h${(w - 3).toFixed(1)}q3 0 3 3v14q0 3 -3 3h-${(w - 3).toFixed(1)}z`, fill: c }),
-        ...block(x0 + w + 6, mid + 4, [says[i]], 'sub', { bold: true, fill: k.ink }),
+        ...block(x0 - 8, first(labels[i]), labels[i], 'sub', { anchor: 'end', bold: it.bold, fill: it.color && it.bold && i !== hide ? k.deep(c) : k.ink }),
+        svg('path', { d: `M${x0} ${mid - 10}h${(w - 3).toFixed(1)}q3 0 3 3v14q0 3 -3 3h-${(w - 3).toFixed(1)}z`, ...(i === hide ? { fill: 'none', stroke: k.soft, 'stroke-width': 1.3, 'stroke-dasharray': '4 3' } : { fill: c }) }),
+        ...block(x0 + w + 6, first(says[i]), says[i], 'sub', { bold: true, fill: k.ink }),
       );
       y += rowH;
     });
@@ -392,7 +371,7 @@ export function sayWhen(e: TimelineEvent, o: TimelineOptions): string {
 }
 
 /** Where to put rows of given heights so each is as near as can be to where it wants to be and none overlap. */
-function settle(want: number[], heights: number[], top: number): number[] {
+export function settle(want: number[], heights: number[], top: number): number[] {
   // Rows that would overlap move as one block, centred on what its rows want.
   const blocks: { from: number; n: number; sum: number }[] = [];
   const before = heights.map((_, i) => heights.slice(0, i).reduce((a, b) => a + b, 0));
@@ -410,7 +389,7 @@ function settle(want: number[], heights: number[], top: number): number[] {
 }
 
 /** Round times to mark on the axis: three to seven of them. */
-function marks(from: number, to: number): number[] {
+export function marks(from: number, to: number): number[] {
   const rough = (to - from) / 6;
   const ten = 10 ** Math.floor(Math.log10(rough));
   const step = [1, 2, 5, 10].map((m) => m * ten).find((m) => m >= rough)!;
@@ -471,8 +450,8 @@ function drawTimeline(k: Kit, _units: Units, o: TimelineOptions): FigureHandle {
       const base = at[i] + lh - 3;
       s.append(
         line(axis, y, x - 5, base - 4.5, c, 1.4, { opacity: 0.75 }),
-        svg('circle', { cx: axis, cy: y, r: 4.6, fill: c, stroke: GROUND[0], 'stroke-width': 1.4 }),
-        ...block(x, base, [whens[i]], 'text', { bold: true, fill: c }),
+        svg('circle', { cx: axis, cy: y, r: 4.6, fill: c, stroke: SHEET, 'stroke-width': 1.4 }),
+        ...block(x, base, [whens[i]], 'text', { bold: true, fill: k.deep(c) }),
         ...block(textX, base + (beside ? 0 : lh), lines[i], 'text', { bold: e.bold, fill: k.ink }),
       );
     });
@@ -525,10 +504,17 @@ function treeAcross(s: SVGSVGElement, top: number, k: Kit, root: TreeNode): numb
     const inline = !!n.note && words.length === 1 && used + textWidth(n.note, 'fine') <= room;
     const notes = n.note && !inline ? wrap(n.note, room, 'fine') : [];
     const mid = y + 10;
+    const named = block(x + 11, mid + 4.5, words, 'text', { bold, fill: k.ink });
+    if (inline) {
+      // In the name's own text, so it follows the name however wide the font sets it.
+      const t = svg('tspan', { dx: 8, fill: k.soft });
+      t.style.cssText = `font-size: calc(${SIZE.fine}px * var(--type, 1)); font-weight: 500`;
+      t.textContent = n.note!;
+      named[0].append(t);
+    }
     s.append(
       svg('circle', { cx: x, cy: mid, r: depth === 0 ? 6 : 4.6, fill: c }),
-      ...block(x + 11, mid + 4.5, words, 'text', { bold, fill: k.ink }),
-      ...(inline ? block(x + 11 + used, mid + 4.5, [n.note!], 'fine', { soft: true }) : []),
+      ...named,
       ...block(x + 11, mid + 4 + words.length * lineHeight('text'), notes, 'fine', { soft: true }),
     );
     y += 10 + words.length * lineHeight('text') + notes.length * lineHeight('fine');
@@ -564,7 +550,7 @@ function treeDown(s: SVGSVGElement, top: number, k: Kit, root: TreeNode): number
     const color = n.color ?? inherited;
     const y = yAt[depth];
     const words = wrap(n.label, width - 6, 'sub', true);
-    s.append(...block(cx, y + 12, words, 'sub', { bold: true, anchor: 'middle', fill: color ? k.color(color, i) : undefined }));
+    s.append(...block(cx, y + 12, words, 'sub', { bold: true, anchor: 'middle', fill: color ? k.deep(k.color(color, i)) : undefined }));
     if (n.note) s.append(...block(cx, y + 12 + words.length * lineHeight('sub'), wrap(n.note, width - 6, 'fine'), 'fine', { soft: true, anchor: 'middle' }));
     let at = left;
     const bottom = y + levels[depth] + 4;
@@ -691,7 +677,7 @@ export function charts(o: ChartsOptions = {}): Record<ChartId, FigureFactory> {
   return {
     timeline: made(drawTimeline, checkTimeline, palette, asset),
     tree: made(drawTree, checkTree, palette, asset),
-    scale: made(drawScale, checkScale, palette, asset),
+    scale: made((k, units, o: ScaleOptions) => drawScale(k, units, o), checkScale, palette, asset),
     plate: made(drawPlate, checkPlate, palette, asset),
   };
 }

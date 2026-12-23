@@ -24,6 +24,7 @@
 
 import { el, svg } from './dom';
 import { label } from './draw';
+import { deep, ground as laid, SHEET } from './sheet';
 import { figure, frame, player, slider, type FigureFactory, type FigureHandle, type Options, type Slider } from './figure';
 import { height as sayHeight, length as sayLength, type Units } from './units';
 
@@ -451,30 +452,49 @@ export interface MapLabel {
   color?: string;
 }
 
-/** Labels with a dot and a pale halo, so they read on any ground. */
-export function mapLabels(v: Pick<MapView, 'xy'>, labels: readonly MapLabel[], ink = '#2a2547', paper = '#fffaf0'): SVGElement[] {
-  return labels.flatMap((l) => {
-    const [x, y] = v.xy(l.lon, l.lat);
-    const side = l.area ? 'centre' : (l.side ?? 'right');
-    const tx = side === 'right' ? x + 6 : side === 'left' ? x - 6 : x;
-    const ty = side === 'above' ? y - 7 : side === 'below' ? y + 13 : y + 3.5;
-    const anchor = side === 'left' ? 'end' : side === 'right' ? undefined : 'middle';
-    const words = (fill: string, halo: boolean) => {
-      const t = label(tx, ty, l.text, { size: 'note', bold: true, anchor, fill });
-      if (halo) {
-        t.setAttribute('stroke', paper);
-        t.setAttribute('stroke-width', '3');
-        t.setAttribute('stroke-linejoin', 'round');
-        t.setAttribute('opacity', '0.85');
-      }
-      return t;
-    };
-    const fill = l.color ?? ink;
-    return [
-      ...(l.area ? [] : [svg('circle', { cx: x, cy: y, r: 2.6, fill, stroke: paper, 'stroke-width': 1.2 })]),
-      words(paper, true),
-      words(fill, false),
-    ];
+/** Room on a map that is spoken for: a label, a dot, the scale bar. */
+export interface MapBox {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** Words on a map, 12.1 units as in the charts: 11 px on a phone. */
+const TYPE = 'font-size: calc(12.1px * var(--type, 1))';
+/** How wide they run, at the most. */
+const wide = (text: string) => text.length * 7;
+const shared = (a: MapBox, b: MapBox) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+
+/**
+ * Labels with a dot and a pale halo, so they read on any ground. A label goes
+ * on the side it asks for, or on another where that would run over a label
+ * before it, a dot, the edge of the map or a box in `taken` (which gains the
+ * labels' own, to hand to a second set).
+ */
+export function mapLabels(v: Pick<MapView, 'xy'> & Partial<Pick<MapView, 'w' | 'h'>>, labels: readonly MapLabel[], ink = '#2a2547', paper = '#fffaf0', taken: MapBox[] = []): SVGElement[] {
+  const [W, H] = [v.w ?? 400, v.h ?? Infinity];
+  const at = labels.map((l) => v.xy(l.lon, l.lat));
+  labels.forEach((l, i) => { if (!l.area) taken.push({ x: at[i][0] - 3.5, y: at[i][1] - 3.5, w: 7, h: 7 }); });
+  return labels.flatMap((l, i) => {
+    const [x, y] = at[i];
+    const w = wide(l.text);
+    const spot = (tx: number, ty: number, anchor?: 'middle' | 'end') => ({ tx, ty, anchor, box: { x: anchor === 'end' ? tx - w : anchor ? tx - w / 2 : tx, y: ty - 10, w, h: 13 } });
+    const sides = { right: spot(x + 7, y + 4.3), left: spot(x - 7, y + 4.3, 'end'), above: spot(x, y - 7, 'middle'), below: spot(x, y + 16, 'middle') };
+    const first = l.side ?? 'right';
+    // In a crowd: the corners, a little further out, and last a line away.
+    const spare = [spot(x + 5, y - 7), spot(x - 5, y - 7, 'end'), spot(x + 5, y + 15), spot(x - 5, y + 15, 'end'), spot(x + 13, y + 4.3), spot(x - 13, y + 4.3, 'end'), spot(x + 12, y - 21), spot(x - 12, y - 21, 'end'), spot(x + 12, y + 29), spot(x - 12, y + 29, 'end')];
+    // Words with no dot stay centred on their place, moved in from the edge if they must be.
+    const cx = Math.max(w / 2 + 4, Math.min(W - w / 2 - 4, x));
+    const options = l.area ? [spot(cx, y + 4, 'middle'), spot(cx, y - 10, 'middle'), spot(cx, y + 18, 'middle')] : [sides[first], ...(Object.keys(sides) as (keyof typeof sides)[]).filter((k) => k !== first).map((k) => sides[k]), ...spare];
+    const cost = (b: MapBox) => taken.reduce((sum, t) => sum + shared(b, t), 0) + 30 * (Math.max(0, 2 - b.x) + Math.max(0, b.x + b.w - W + 2) + Math.max(0, 2 - b.y) + Math.max(0, b.y + b.h - H + 2));
+    const best = options.reduce((a, b) => (cost(b.box) < cost(a.box) - 12 ? b : a));
+    taken.push(best.box);
+    const fill = l.color ? deep(l.color, ink) : ink;
+    const words = label(best.tx, best.ty, l.text, { bold: true, anchor: best.anchor, fill, halo: paper, haloWidth: 3.4 });
+    words.style.cssText = `${TYPE};stroke-linejoin:round${l.area ? ';font-style:italic;font-weight:600' : ''}`;
+    const far = Math.abs(best.ty - y) > 20;
+    return [...(l.area || !far ? [] : [svg('path', { d: `M${x} ${y}L${best.tx} ${best.ty + (best.ty < y ? 3 : -10)}`, stroke: fill, 'stroke-width': 1.1 })]), ...(l.area ? [] : [svg('circle', { cx: x, cy: y, r: 3.2, fill, stroke: paper, 'stroke-width': 1.3 })]), words];
   });
 }
 
@@ -552,19 +572,29 @@ function niceLength(metres: number, units: Units): { m: number; say: string } {
   return { m, say: sayLength(m, units) };
 }
 
+/** The corner a scale bar takes up. */
+const scaleBox = (v: Pick<MapView, 'w' | 'h'>, corner: 'left' | 'right' = 'left'): MapBox => ({ x: corner === 'left' ? 0 : v.w - 122, y: v.h - 42, w: 122, h: 42 });
+
 /** A scale bar and a north arrow in the bottom-left corner. */
 export function scaleBar(v: Pick<MapView, 'relief' | 'w' | 'h'>, units: Units, ink = '#2a2547', paper = '#fffaf0', corner: 'left' | 'right' = 'left'): SVGElement[] {
   const perUnit = (cellSize(v.relief, v.relief.height - 4) * v.relief.width) / v.w;
   const { m, say } = niceLength(perUnit * v.w * 0.22, units);
   const len = m / perUnit;
-  const x = corner === 'left' ? 10 : v.w - 10 - len - 22;
-  const y = v.h - 10;
+  const x = corner === 'left' ? 12 : v.w - 12 - len - 24;
+  const y = v.h - 13;
+  const words = (at: number, text: string, anchor?: 'middle') => {
+    const t = label(at, y - 9, text, { bold: true, anchor });
+    t.style.cssText = TYPE;
+    return t;
+  };
+  const north = words(x + len + 17, 'N', 'middle');
+  north.setAttribute('y', String(y + 3));
   return [
-    svg('rect', { x: x - 4, y: y - 26, width: len + 8 + 22, height: 32, rx: 3, fill: paper, opacity: 0.8 }),
-    svg('rect', { x, y: y - 4, width: len, height: 4, fill: ink }),
-    label(x, y - 9, say, { size: 'small', bold: true }),
-    svg('path', { d: `M ${x + len + 14} ${y - 20} l 4 10 l -4 -3 l -4 3 z`, fill: ink }),
-    label(x + len + 14, y + 1, 'N', { size: 'small', bold: true, anchor: 'middle' }),
+    svg('rect', { x: x - 6, y: y - 23, width: Math.max(len + 24, wide(say)) + 12, height: 30, rx: 4, fill: paper, opacity: 0.86 }),
+    svg('path', { d: `M${x} ${y - 5}v5h${len}v-5`, fill: 'none', stroke: ink, 'stroke-width': 1.6 }),
+    words(x, say),
+    svg('path', { d: `M ${x + len + 17} ${y - 20} l 4.5 11 l -4.5 -3 l -4.5 3 z`, fill: ink }),
+    north,
   ];
 }
 
@@ -671,17 +701,26 @@ export function heightRamp(r: Relief): Ramp {
   ];
 }
 
+/** Lines with a pale edge, to stand out from the shading under them. */
+const cased = (v: Pick<MapView, 'xy'>, lines: readonly MapLine[], ink: string, paper: string): SVGElement[] => {
+  const edges = mapLines(v, lines.map((l) => ({ ...l, color: paper, width: (l.width ?? 2.4) + 2.4, dashed: false })));
+  for (const e of edges) e.setAttribute('stroke-opacity', '0.6');
+  return [...edges, ...mapLines(v, lines.map((l) => ({ ...l, width: l.width ?? 2.4 })), ink)];
+};
+
 function drawMap(r: Relief, o: MapOptions, units: Units, pal: Record<string, string>): HTMLElement[] {
   const ink = pal.ink ?? '#2a2547';
   const paper = pal.paper ?? '#fffaf0';
   const v = mapView(r, { alt: o.alt });
+  // A line or an area that runs past the map stops at its edge.
+  v.svg.style.overflow = 'hidden';
   const wet = o.lakes?.length ? lakeMask(r, o.lakes) : undefined;
   v.paint({ sun: o.sun, exaggeration: o.exaggeration, water: o.water, wet, ground: o.ground === 'height' ? heightRamp(r) : undefined });
   const color = (c?: string) => (c ? (pal[c] ?? c) : undefined);
   v.svg.append(
     ...mapAreas(v, (o.areas ?? []).map((a) => ({ ...a, color: color(a.color) })), ink),
-    ...mapLines(v, (o.lines ?? []).map((l) => ({ ...l, color: color(l.color) ?? ink })), ink),
-    ...mapLabels(v, (o.labels ?? []).map((l) => ({ ...l, color: color(l.color) })), ink, paper),
+    ...cased(v, (o.lines ?? []).map((l) => ({ ...l, color: color(l.color) ?? ink })), ink, paper),
+    ...mapLabels(v, (o.labels ?? []).map((l) => ({ ...l, color: color(l.color) })), ink, paper, [scaleBox(v, o.scale)]),
     ...scaleBar(v, units, ink, paper, o.scale),
   );
   const parts: HTMLElement[] = [];
@@ -711,7 +750,7 @@ export function maps(o: MapsOptions = {}): { map: FigureFactory; 'map-live': Fig
     const problems = mapOptionsProblems(raw);
     if (problems.length) return { node: el('div.fig-body.fig-still', {}, el('p.fig-readout', {}, problems.join('; '))) };
     const opts = raw as unknown as MapOptions;
-    const node = el('div.fig-body.fig-still.map-chart', {}, el('p.map-note', {}, 'Loading the map…'));
+    const node = laid(el('div.fig-body.fig-still.map-chart', {}, el('p.map-note', {}, 'Loading the map…')));
     const ready = reliefFor(load, opts.relief)
       .then((r) => node.replaceChildren(...drawMap(r, opts, ctx.save.units, pal)))
       .catch(() => node.replaceChildren(el('p.map-note', {}, 'The map could not be loaded here.')));
@@ -818,14 +857,14 @@ function mapLive(pal: Record<string, string>, load: (path: string) => Promise<Re
       return el('div.fig-body.fig-still', {}, el('p.fig-readout', {}, problems.join('; ')));
     }
     const o = raw as unknown as LiveMapOptions;
-    const holder = el('div.map-chart', {}, el('p.map-note', {}, 'Loading the map…'));
+    const holder = laid(el('div.map-chart', {}, el('p.map-note', {}, 'Loading the map…')));
     const fr = frame({ drawing: holder, lines: o.textLines ?? 3 });
-    if (o.title) fr.node.prepend(el('p.map-title', {}, o.title));
     const readout = fr.readout;
     const tell = (lead: string, rest?: string) => readout.replaceChildren(el('strong', {}, lead), rest ? ` ${rest}` : '');
     const units = ctx.save.units;
     t.waitFor(reliefFor(load, o.relief).then((r) => {
       const v = mapView(r, { alt: o.alt });
+      v.svg.style.overflow = 'hidden';
       const shade = hillshade(r, o.sun, o.exaggeration ?? 1);
       const ground = o.ground === 'height' ? heightRamp(r) : undefined;
       const wet = o.lakes?.length ? lakeMask(r, o.lakes) : undefined;
@@ -845,29 +884,31 @@ function mapLive(pal: Record<string, string>, load: (path: string) => Promise<Re
       paint(o.flood ? (o.flood.start ?? o.flood.from) : o.water);
       const stageG = svg('g');
       const spotG = svg('g');
+      const spots = o.spots ?? [];
+      const taken = [scaleBox(v, o.scale), ...spots.map((p) => v.xy(p.lon, p.lat)).map(([x, y]) => ({ x: x - 9, y: y - 9, w: 18, h: 18 }))];
+      const named = mapLabels(v, (o.labels ?? []).map((l) => ({ ...l, color: color(l.color) })), ink, paper, taken);
       v.svg.append(
         ...mapAreas(v, (o.areas ?? []).map((a) => ({ ...a, color: color(a.color) })), ink),
-        ...mapLines(v, (o.lines ?? []).map((l) => ({ ...l, color: color(l.color) ?? ink })), ink),
+        ...cased(v, (o.lines ?? []).map((l) => ({ ...l, color: color(l.color) ?? ink })), ink, paper),
         stageG,
-        ...mapLabels(v, (o.labels ?? []).map((l) => ({ ...l, color: color(l.color) })), ink, paper),
+        ...named,
         spotG,
         ...scaleBar(v, units, ink, paper, o.scale),
       );
-      const parts: HTMLElement[] = [v.node];
+      const parts: HTMLElement[] = [...(o.title ? [el('p.map-title', {}, o.title)] : []), v.node];
       if (o.key?.length) parts.push(mapKey(o.key.map((k) => ({ ...k, color: color(k.color) ?? k.color }))));
       parts.push(el('p.map-credit', {}, `Heights: ${r.meta.credit}`));
       if (o.note) parts.push(el('p.map-note', {}, o.note));
       holder.replaceChildren(...parts);
 
       // Spots.
-      const spots = o.spots ?? [];
       const kept = (t.kept && typeof t.kept === 'object' ? t.kept : {}) as { seen?: number[] };
       const seen = new Set<number>(t.restored && !kept.seen ? spots.map((_, i) => i) : (kept.seen ?? []).filter((i) => Number.isInteger(i) && i >= 0 && i < spots.length));
       if (spots.length) v.svg.removeAttribute('aria-hidden');
       const rings = spots.map((p, i) => {
         const [x, y] = v.xy(p.lon, p.lat);
-        const ring = svg('circle', { cx: x, cy: y, r: 6.5, fill: paper, stroke: ink, 'stroke-width': 2 });
-        const g = svg('g', { tabindex: 0, role: 'button', 'aria-label': p.name, class: 'fig-tap' }, svg('circle', { cx: x, cy: y, r: 16, fill: 'transparent' }), ring);
+        const ring = svg('circle', { cx: x, cy: y, r: 7.5, fill: SHEET, stroke: ink, 'stroke-width': 2 });
+        const g = svg('g', { tabindex: 0, role: 'button', 'aria-label': p.name, class: 'fig-tap' }, svg('circle', { cx: x, cy: y, r: 20, fill: 'transparent' }), ring);
         const tap = () => {
           seen.add(i);
           t.keep({ seen: [...seen] });
@@ -906,8 +947,8 @@ function mapLive(pal: Record<string, string>, load: (path: string) => Promise<Re
           const st = stages[i];
           stageG.replaceChildren(
             ...mapAreas(v, (st.areas ?? []).map((a) => ({ ...a, color: color(a.color) })), ink),
-            ...mapLines(v, (st.lines ?? []).map((l) => ({ ...l, color: color(l.color) ?? ink })), ink),
-            ...mapLabels(v, (st.labels ?? []).map((l) => ({ ...l, color: color(l.color) })), ink, paper),
+            ...cased(v, (st.lines ?? []).map((l) => ({ ...l, color: color(l.color) ?? ink })), ink, paper),
+            ...mapLabels(v, (st.labels ?? []).map((l) => ({ ...l, color: color(l.color) })), ink, paper, [...taken]),
           );
           tell(`${st.label}.`, st.text);
           if (t.goal === 'end' && i === stages.length - 1) t.done();

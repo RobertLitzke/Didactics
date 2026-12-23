@@ -881,6 +881,7 @@ export function guessFirst(t: Task, f: { controls: HTMLElement; readout: HTMLEle
 export function placeable(s: SVGSVGElement, handle: SVGElement, to: (x: number, y: number) => void, nudge: (step: number) => void): { enable: (on: boolean) => void } {
   let on = false;
   let dragging = false;
+  let moved = false;
   const vb = s.viewBox.baseVal;
   const at = (e: PointerEvent) => {
     const r = s.getBoundingClientRect();
@@ -893,13 +894,19 @@ export function placeable(s: SVGSVGElement, handle: SVGElement, to: (x: number, 
     if (!on) return;
     if (handle.contains(e.target as Node)) {
       dragging = true;
+      moved = false;
       s.setPointerCapture?.(e.pointerId);
       e.preventDefault();
     }
   });
-  s.addEventListener('pointermove', (e) => { if (on && dragging) at(e); });
+  s.addEventListener('pointermove', (e) => {
+    if (!on || !dragging) return;
+    moved = true;
+    at(e);
+  });
   const stop = () => (dragging = false);
-  s.addEventListener('pointerup', (e) => { if (on && !dragging) at(e); stop(); });
+  // A press on the handle that never moved is a tap there, like one anywhere else.
+  s.addEventListener('pointerup', (e) => { if (on && !(dragging && moved)) at(e); stop(); });
   s.addEventListener('pointercancel', stop);
   s.addEventListener('keydown', (e) => {
     if (!on) return;

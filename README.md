@@ -163,6 +163,7 @@ pin back before committing.
 | `maps` | Real places under a figure: `loadRelief` (a grid of heights from a Terrarium PNG and its JSON), `mapView` (canvas plus an SVG for labels), `paintRelief` (sun, exaggeration, water level, a colour per cell), `lakeMask` (lakes from a point on each), `hillshade`, `profile`, `outcrops` (tilted layers meeting the ground), `mapLabels`, `mapLines`, `mapAreas`, `scaleBar`, `mapKey`; `maps({ palette, asset })` gives the `map` chart and the live `map-live` (`liveMapOptionsProblems`) |
 | `globe` | Any round body seen from any side: places as unit vectors (`xyz`, `lonLat`, `slerp`, `arc`, `circle`, Euler-pole rotations), an orthographic view (`globeView`, `viewFrom`, `project`, `unproject`), shapes cut at the limb (`clipRing`, `capPolygon`, `clipLine`), `GlobePainter` (disc, rings, caps, lines, graticule, `night` from a sun direction, `raster` to wrap a relief or a picture on it, dots, labels, arrows, `cutOpen` an octant to show the shells inside), and `dragGlobe` to turn it by hand and move handles on it |
 | `cutaway` | The Earth cut along a line, from what is known at the surface: `section(a, b, { relief, boundaries, dipAt })` reads heights along the great circle, continental or ocean crust, sea-floor age from depth and plate thickness from age, and sends a slab down under the higher side at each trench, with the volcanoes over 100 km of slab; `drawSection` draws it true to scale at plate scale or as a slice down to the centre |
+| `sheet` | The ground under charts and maps: `ground(drawing)` lays it with its grain, `deep(color)` darkens a color until words in it read, `SHEET` and `SHEET_2` are its two colors |
 | `draw` | SVG pieces: `still`, `label`/`small`/`note`/`heading`, `line`, `polyline`, `arrow`, `wavy`, `curve`, `hexagon`, `redraw` |
 | `check` | `check((ctx, options, rng) => steps)`, the figure that ends a lesson: one run of questions (each a picture, a question, choices, an answer and a why) under one count and one score |
 | `resume` | Lessons left part way: `LessonResume`, `lessonSignature`, `resumeFor`, `migrateResume`. `lessonView` uses it by itself |
@@ -445,9 +446,12 @@ that uses a chart.
 Every chart also takes a `"title"` (bold, over it), a `"note"` (muted, under
 it) and a `"key"`, `[{ "color": "dew", "label": "wet" }]`, in a row under the
 title: give one whenever a color stands for something the words don't say.
-The caption is still the one text box under the figure. Charts stand on warm
-paper with a little grain in every course, and their words read at a phone's
-width. A timeline sets its events at their true dates: a crowded stretch
+The caption is still the one text box under the figure. Charts, live charts
+and maps stand on one ground, mixed from the course's own `--paper`,
+`--panel` and `--panel-2` with a little grain; a course whose other drawings
+have a ground of their own sets it with `--sheet` (top) and `--sheet-2`
+(foot) in its tokens. No word is under 11 px on a phone, and a palette color
+used for words is darkened until it reads (`deep` in `sheet`). A timeline sets its events at their true dates: a crowded stretch
 moves the words, with a line back to the date, and never the dots. They are
 stills; for one the reader works with, see the live charts next.
 
@@ -463,10 +467,10 @@ keep its own figure code for the simulations that need it:
 | `compare` | `interactive_diagram` | `seen` | wipes between two pictures of one view, by slider or drag; or steps through three or more, with Play |
 | `timeline-live` | `interactive_diagram` | `end`, `order` | plays through time, each event told as it is passed; or, with `order`, taps the events from earliest to latest and each goes on the line |
 | `scale-guess` | `interactive_diagram` | `guess` | picks the size of a hidden bar before it is drawn, marked right or wrong |
-| `groups` | `interactive_diagram` | `sorted` | sorts things into two to four groups, one at a time, each ticked or crossed with why; the thing to sort has the ask and its buttons right under it, and the columns come below the text |
+| `groups` | `interactive_diagram` | `sorted` | sorts things into two to four groups, one at a time, each ticked or crossed with why; the thing to sort has the ask and its buttons right under it, and the columns come below the text and grow as they fill (as bands across the figure when the things are whole sentences) |
 | `id-key` | `interactive_diagram` | `keyed`, `every` | walks a key of paired choices to a name; with `specimens`, keys out each in turn. With `features` and `taxa` in place of `root`, a key entered anywhere: ticks features in any order until one candidate is left |
 | `id-drill` | `quiz` | | names what each picture shows from a few names; every answer joins the review deck, like the end check's |
-| `clue-board` | `interactive_diagram` | `clues` | one step at a time: with `guess`, picks the survivor first; then one button shows the clues in turn, each crossing out the ideas it rules out, with the steps marked across the top and the clues still to come as dashed rows |
+| `clue-board` | `interactive_diagram` | `clues` | one step at a time: with `guess`, picks the survivor first; then one button shows the clues in turn, each crossing out the ideas it rules out, with the steps marked across the top and the clues still to come as dashed rows, listed by name alone while the guess is open |
 | `loop` | `interactive_diagram` | `round`, `next` | steps round a cycle of stages (tap or Next), each told with how it becomes the next; or, with `next`, builds the loop arrow by arrow, picking what each stage becomes |
 | `regroup` | `interactive_diagram` | `switched` | switches between two or more trees of the same things (by looks, by genes); `follow` keeps one leaf and its closest kin bold; with `guess`, answers first |
 
@@ -586,6 +590,10 @@ charts and use the `map` id.
 // "areas": [{ "points": [[lon, lat], …], "color": "heat", "opacity": 0.45 }] fills zones under the lines,
 // clipped to the map; "key": [{ "color": "heat", "text": "Garnet" }] puts swatches under it.
 ```
+
+A label takes the side it asks for (`"side"`, right by default) unless it
+would run over another label, a dot, the scale bar or the edge; then it moves
+to a free side. An `"area"` label, for a sea or a range, is in italics.
 
 `maps(...)` also gives `map-live` (`interactive_diagram`, goals `explore`
 and `end`): a map's options plus places to tap, a water level to raise, or

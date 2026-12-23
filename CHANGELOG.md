@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.51.0 (2026-12-23)
+
+- Live charts and maps redrawn to sit beside the courses' new diagrams: a
+  quiet grained ground, titles at the left in the heading font, thin lines,
+  no words under 11 px on a phone, and palette colors darkened where they
+  carry words. Options, goals and saves are unchanged.
+- The ground, for the still charts too, now comes from the course's own
+  tokens in place of one warm paper. `--sheet` and `--sheet-2` set it exactly.
+- `groups`: the columns are back under the text (0.49.0 had moved them above
+  the buttons), grow as they fill, and turn into bands across the figure when
+  the things are whole sentences.
+- `clue-board`: struck names in place of a line across the card, and the
+  clues listed by name while the guess is open, so the choices fit the screen.
+- `scale-guess`: the hidden bar is a dashed box and its label can be read. In
+  every scale a long value wraps in place of running off the edge.
+- `timeline-live`: round years under the line, the numbers of close events
+  spread apart, and an event once placed is no longer marked wrong.
+- `id-key`: the steps to come are drawn as a ladder with the specimen's words
+  over it, and a specimen stays in view until the next is asked for.
+- `loop`: arrows run round the loop with their words inside it.
+- `hotspots` and maps: names move to a side where they cover nothing. Lines on
+  a map have a pale edge and stop at the map's; a live map's title is on top.
+- `tree`: a short note follows its name at an even space in any font.
+- `placeable`: a tap on the drag handle counts, like a tap anywhere else.
+- New module `sheet`: `ground`, `deep`.
+
 ## 0.50.0 (2026-12-23)
 
 - `charts` (`timeline`, `tree`, `scale`, `plate`) redrawn: warm paper with a

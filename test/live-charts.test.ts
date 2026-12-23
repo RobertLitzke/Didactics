@@ -232,6 +232,16 @@ describe('live charts', () => {
     expect(kids.filter((k) => k !== 'fig-credits')).toEqual(['svg', 'fig-controls', 'fig-text', 'svg']);
   });
 
+  it('groups: whole sentences are filed in bands across the figure, not in narrow columns', () => {
+    const long = 'A sentence that goes on for long enough to run down a narrow column over many short lines, one after another, to its end';
+    const items = [0, 1, 2].map((n) => ({ name: `${n} ${long}`, group: 0 }));
+    const h = build('groups', 'sorted', { groups: [{ name: 'One' }, { name: 'Two' }, { name: 'Three' }], items });
+    click(h.node.querySelector('.fig-row .chip')!);
+    const cols = h.node.querySelector('.fig-below')!;
+    expect(Math.max(...[...cols.querySelectorAll('text')].map((t) => t.textContent!.length))).toBeGreaterThan(40);
+    expect(new Set([...cols.querySelectorAll('rect')].map((r) => r.getAttribute('x'))).size).toBe(1);
+  });
+
   it('groups: a long sentence wraps on the card and in its column, inside the figure', () => {
     const long = 'Capital punishment is wrong because it is wrong for the state to put people to death, so the state should never do it';
     const h = build('groups', 'sorted', { groups: [{ name: 'Straw man' }, { name: 'Ad hominem' }, { name: 'False dilemma' }, { name: 'Begging the question' }], items: [{ name: long, group: 3 }] });
@@ -242,6 +252,16 @@ describe('live charts', () => {
     const filed = [...h.node.querySelectorAll('svg text')].map((t) => t.textContent ?? '').filter((w) => long.includes(w.replace(/^✓ /, '')));
     expect(filed.length).toBeGreaterThan(3);
     expect(filed.join(' ').replace(/^✓ /, '')).toBe(long);
+  });
+
+  it('id-key: a specimen described in words stands over its walk until the next one is asked for', () => {
+    const h = build('id-key', 'keyed', { root: { choices: [{ text: 'Needles', name: 'Pine' }, { text: 'Leaves', name: 'Oak' }] }, specimens: [{ name: 'Pine', hint: 'a long-needled one' }, { name: 'Oak', hint: 'one with acorns' }] });
+    const words = () => [...h.node.querySelectorAll('svg text')].map((t) => t.textContent);
+    expect(words()).toContain('a long-needled one');
+    click(h.node.querySelector('.answer-list .btn')!);
+    expect(words()).toContain('a long-needled one');
+    click([...h.node.querySelectorAll('.btn')].find((b) => b.textContent === 'Next one')!);
+    expect(words()).toContain('one with acorns');
   });
 
   it('id-key: keys out each specimen, and says when a walk ends at the wrong name', async () => {
