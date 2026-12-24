@@ -99,3 +99,4 @@ either repo (the Courses repo's copies point here):
 - `new-figure`: add a live figure, a still or a chart to a lesson
 - `redraw-figures`: redesign the figures of an existing course, with a review against the originals
 - `pick-images`: find, license and record photos for a lesson
+- `field-guide-plates`: the drawn field guide plate and lines to keep for each lesson of a course
