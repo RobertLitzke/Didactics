@@ -54,6 +54,8 @@ const HOW_TO =
   'The exception is a chart, a callout with the "id" "timeline", "tree", "scale" or "plate": it is drawn from its "options" alone, ' +
   'so its labels, notes, numbers and colours are all there to edit, and a new chart is only a new block. ' +
   'A lesson\'s "summary" is its three or four main takeaways (two to five), shown in a box after the check and at the top when the lesson is opened again. ' +
+  'Its "plate", when it has one, is its page in an illustrated field guide: "draw" and "options" wire it to the course\'s drawing, so keep them; ' +
+  '"title" names the subject, "keep" is two to four lines worth remembering for good (not the lesson\'s story), and "story" is one line to remember the lesson by. ' +
   'Its "tease", when it has one, is shown at the end of the lesson before it, to make a reader want this one: the mystery, without the answer. ' +
   'Blocks can be added, removed and moved. A callout with an id the course has no code for yet shows as a box saying that the diagram goes there, ' +
   '"aspect_ratio" (width / height) wide. Text markup: **bold**, *italic*, [[words|colour]], [^footnote], and [[words]] or [[words|@entry-id]] for a link to an encyclopedia entry. ' +

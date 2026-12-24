@@ -104,6 +104,17 @@ export function lessonShapeProblems(raw: unknown, where: string): string[] {
   if (tease !== undefined && !(str(tease) && (tease as string).trim())) out.push(`${where}: "tease" should be a line or two of text`);
   const summary = (raw as Record<string, unknown>).summary;
   if (summary !== undefined && !(Array.isArray(summary) && summary.every(str))) out.push(`${where}: "summary" should be a list of points`);
+  const plate = (raw as Record<string, unknown>).plate as Record<string, unknown> | undefined;
+  if (plate !== undefined) {
+    if (typeof plate !== 'object' || plate === null) out.push(`${where}: "plate" should be an object`);
+    else {
+      if (!str(plate.draw) || !plate.draw) out.push(`${where}: a plate needs "draw", the id of its drawing`);
+      if (!str(plate.title) || !(plate.title as string).trim()) out.push(`${where}: a plate needs a "title"`);
+      if (!Array.isArray(plate.keep) || !plate.keep.every(str) || plate.keep.length < 1 || plate.keep.length > 5) out.push(`${where}: a plate's "keep" should be one to five lines`);
+      if (plate.story !== undefined && !str(plate.story)) out.push(`${where}: a plate's "story" should be a line of text`);
+      if (plate.options !== undefined && (typeof plate.options !== 'object' || plate.options === null || Array.isArray(plate.options))) out.push(`${where}: a plate's "options" should be an object`);
+    }
+  }
   raw.parts.forEach((p, i) => {
     const at = `${where}, part ${i + 1}`;
     const part = p as { title?: unknown; blocks?: unknown };

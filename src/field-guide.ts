@@ -7,6 +7,13 @@
 // mineral or a chart worth keeping beside the points. Nothing is put in by
 // default; the author picks the few that are worth it.
 //
+// A course that draws plates (`plates`) turns the guide into an illustrated
+// book: each done lesson with a `plate` in its JSON shows as a numbered plate,
+// a drawing in the course's own style with the few lines worth keeping for
+// good under it, and a contents of every plate at the top, the ones still to
+// earn left as empty frames. A plate is drawn in code (SVG), never an image
+// file, so the guide stays light. A lesson with no plate keeps its summary.
+//
 // The summaries are read from the lessons as the course passes them in,
 // with any edits loaded in Settings, so a change to a summary shows here and
 // in the lesson alike. The page prints on white paper (kit.css "Field
@@ -17,7 +24,7 @@ import { el, type Child } from './dom';
 import type { FigureContext, FigureFactory } from './figure';
 import type { FootnoteSet } from './footnote';
 import { isDiagram, type DiagramBlock } from './blocks';
-import type { Lesson } from './lesson';
+import type { GuidePlate, Lesson } from './lesson';
 import type { Progress } from './progress';
 import type { View } from './router';
 import type { Store } from './store';
@@ -25,6 +32,16 @@ import { nextLesson, type TreeBranch } from './tree';
 
 /** A lesson as the guide reads it: the player's lesson, on a branch or the trunk. */
 export type GuideLesson = Lesson & { branch?: string };
+
+/** A plate's drawing: its options in, an SVG (or any node) out. Drawn twice, large and as a thumbnail. */
+export type PlateDrawing = (options: Record<string, unknown>) => Element;
+
+/** The lessons with plates, in the course's order, each with its plate's number from 1. */
+export function plateNumbers(lessons: readonly Lesson[]): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const l of lessons) if (!l.coming && l.parts.length > 0 && l.plate) out.set(l.id, out.size + 1);
+  return out;
+}
 
 /** A run of lessons in the guide: the trunk, or one branch. */
 export interface GuideGroup<L extends GuideLesson> {
@@ -85,6 +102,11 @@ export interface FieldGuideOptions<L extends GuideLesson, S extends Progress> {
   noun?: string;
   /** Words under the heading in place of the default ones. */
   intro?: Child;
+  /**
+   * The course's plate drawings by id, for lessons with a `plate`. Given, the
+   * guide shows those lessons as plates; left out, every lesson shows its summary.
+   */
+  plates?: Readonly<Record<string, PlateDrawing>>;
   /** Draw the page's own heading. Default true; false for a guide shown inside a page of the course's own, under its heading. */
   heading?: boolean;
 }
@@ -115,7 +137,19 @@ export function fieldGuideBody<L extends GuideLesson, S extends Progress>(o: Fie
     return el('figure.fg-fig', { 'data-figure': b.id }, handle.node, caption);
   };
 
-  const entry = (l: L) =>
+  const numbers = o.plates ? plateNumbers(o.lessons) : new Map<string, number>();
+  const drawn = (p: GuidePlate): Element | null => {
+    const draw = o.plates?.[p.draw];
+    if (!draw) return null;
+    try {
+      return draw(p.options ?? {});
+    } catch (e) {
+      console.error(`plate ${p.draw}`, e);
+      return null;
+    }
+  };
+
+  const plain = (l: L) =>
     el('article.fg-lesson', { id: `fg-${l.id}` },
       el('header.fg-head', {},
         el('p.fg-code', {}, `${noun} ${l.code ?? l.n}`),
@@ -124,6 +158,37 @@ export function fieldGuideBody<L extends GuideLesson, S extends Progress>(o: Fie
         ? el('ul.fg-points', {}, l.summary.map((point) => el('li', {}, o.prose(point))))
         : el('p.fg-none', {}, 'This lesson has no summary yet.'),
       figs(l));
+
+  const plated = (l: L, p: GuidePlate) =>
+    el('article.fg-lesson.fg-plate', { id: `fg-${l.id}` },
+      el('header.fg-head', {},
+        el('p.fg-code', {}, `Plate ${numbers.get(l.id)}`),
+        el('h3', {}, p.title)),
+      el('figure.fg-plate-art', {}, drawn(p)),
+      el('ul.fg-keep', {}, p.keep.map((line) => el('li', {}, o.prose(line)))),
+      el('p.fg-from', {},
+        p.story ? el('span.fg-story', {}, o.prose(p.story)) : null,
+        el('a', { href: `#${path}/${l.id}` }, `${noun} ${l.code ?? l.n}: ${l.title}`)),
+      figs(l));
+
+  const entry = (l: L) => (o.plates && l.plate ? plated(l, l.plate) : plain(l));
+
+  const contents = () => {
+    const all = o.lessons.filter((l) => numbers.has(l.id));
+    if (!all.length) return null;
+    const got = all.filter((l) => inGuide(save, l)).length;
+    return el('nav.fg-contents', { 'aria-label': 'Plates' },
+      el('p.fg-contents-title', {}, `Plates: ${got} of ${all.length}`),
+      el('ol', {}, all.map((l) => {
+        const n = numbers.get(l.id)!;
+        if (!inGuide(save, l)) return el('li.fg-thumb.fg-locked', { title: `Plate ${n}: finish ${noun.toLowerCase()} ${l.code ?? l.n}` }, el('span.fg-thumb-art', { 'aria-hidden': 'true' }), el('span.fg-thumb-n', {}, String(n)));
+        return el('li.fg-thumb', {},
+          el('button', { type: 'button', title: l.plate!.title, onclick: () => document.getElementById(`fg-${l.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }) },
+            el('span.fg-thumb-art', { 'aria-hidden': 'true' }, drawn(l.plate!)),
+            el('span.fg-thumb-n', {}, String(n)),
+            el('span.fg-thumb-name', {}, l.plate!.title)));
+      })));
+  };
 
   const figs = (l: L) => {
     const blocks = guideFigures(l);
@@ -152,7 +217,7 @@ export function fieldGuideBody<L extends GuideLesson, S extends Progress>(o: Fie
     : null;
 
   const printed = new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
-  const node = el('div.field-guide', {},
+  const node = el(o.plates ? 'div.field-guide.fg-book' : 'div.field-guide', {},
     o.heading === false ? null : el('header.fg-top', {}, el('p.fg-course', {}, o.title), el('h1', {}, 'Field guide')),
     el('div.fg-intro', {},
       o.intro ?? el('p', {}, done
@@ -160,6 +225,7 @@ export function fieldGuideBody<L extends GuideLesson, S extends Progress>(o: Fie
         : `0 of ${total} ${noun.toLowerCase()}s so far.`),
       done ? el('div.fg-actions', {}, el('button.btn', { type: 'button', onclick: () => window.print() }, 'Print or save as PDF')) : null),
     empty,
+    done && o.plates ? contents() : null,
     done ? sections : null,
     el('p.fg-print-foot', {}, `${o.title}: field guide, ${done} of ${total} ${noun.toLowerCase()}s, ${printed}.`));
   return { node, close: () => closed.abort() };

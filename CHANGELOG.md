@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.52.0 (2026-12-24)
+
+- Field guide plates: a course passes `fieldGuide: { plates }`, its drawings
+  by id, and a lesson's JSON gives `plate` (`draw`, `options`, `title`,
+  `keep`, `story`). A done lesson with a plate shows as a numbered plate with
+  the lines worth keeping in place of its summary, and the guide opens with a
+  contents of every plate, the ones still to earn as empty frames.
+  `plateNumbers`, `PlateDrawing` and the `GuidePlate` type are exported;
+  `lessonShapeProblems` checks a plate. Without `plates` nothing changes.
+
 ## 0.51.1 (2026-12-24)
 
 - The page menu puts All courses second, under Home, in place of last.

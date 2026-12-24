@@ -77,6 +77,28 @@ export interface Lesson<F extends string = string> {
   footnotes?: Footnotes;
   /** false: no episode in the Android app (episode.ts), for a lesson that is mostly a game. */
   audio?: false;
+  /** The lesson's plate in the field guide, when the course draws plates (field-guide.ts). */
+  plate?: GuidePlate;
+}
+
+/**
+ * A lesson's page in the field guide as an illustrated book: a drawing and
+ * what is worth keeping from the lesson for good. The summary recaps the
+ * lesson as it was read, story and all; a plate keeps only what a reader
+ * would look up a year later (a field mark, a rule of thumb, how a thing is
+ * named), with the story cut to one line to remember it by.
+ */
+export interface GuidePlate {
+  /** The drawing: an id in the course's `plates` (field-guide.ts). */
+  draw: string;
+  /** What the drawing is given, as a figure's options. */
+  options?: Record<string, unknown>;
+  /** The plate's name: its subject ("Diamond and graphite"), not the lesson's question. */
+  title: string;
+  /** Two to four lines worth keeping, each standing on its own. Takes the same markup as a summary. */
+  keep: string[];
+  /** One line naming the lesson's story, to remember it by. */
+  story?: string;
 }
 
 /** Whether a block shows on the lab page: a figure not marked `lab: false`, the check, or a paragraph tagged `figure`. */

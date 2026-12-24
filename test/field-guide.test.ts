@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { defineCourse } from '../src/app';
 import { lessonShapeProblems } from '../src/blocks';
 import { el } from '../src/dom';
-import { fieldGuideBody, guideFigures, guideGroups, inGuide } from '../src/field-guide';
+import { fieldGuideBody, guideFigures, guideGroups, inGuide, plateNumbers } from '../src/field-guide';
 import { prose, type Lesson } from '../src/lesson';
 import { emptyProgress, markDone, skipLesson, type Progress } from '../src/progress';
 import { createStore } from '../src/store';
@@ -111,5 +111,58 @@ describe('the field guide', () => {
     expect(lessonShapeProblems(raw({ type: 'diagram', id: 'rock', caption: 'R', guide: true }), 'x')).toEqual([]);
     expect(lessonShapeProblems(raw({ type: 'quiz', id: 'check', caption: 'C', guide: true }), 'x')[0]).toContain('cannot go in the field guide');
     expect(lessonShapeProblems(raw({ type: 'diagram', id: 'rock', caption: 'R', guide: 'yes' }), 'x')[0]).toContain('"guide" should be true or false');
+  });
+
+  describe('with plates', () => {
+    const plate = (id: string) => ({ draw: 'card', options: { name: id }, title: `The ${id} plate`, keep: [`**Keep ${id}.** For good.`], story: `The story of ${id}.` });
+    const PLATED: L[] = [lesson('a', 1, { plate: plate('a') }), lesson('b', 2), lesson('c', 3, { plate: plate('c') }), lesson('p1', 101, { branch: 'p', code: 'P1', plate: plate('p1') }), { ...lesson('soon', 4, { plate: plate('soon') }), parts: [], coming: true }];
+    const plates = { card: (o: Record<string, unknown>) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('data-name', String(o.name)); return s; } };
+
+    it('numbers the written lessons that have a plate, in the course order', () => {
+      expect([...plateNumbers(PLATED)]).toEqual([['a', 1], ['c', 2], ['p1', 3]]);
+    });
+
+    it('shows a done lesson with a plate as its drawing and the lines to keep, others by their summary', () => {
+      const { node } = fieldGuideBody({ title: 'Rocks', lessons: PLATED, branches: BRANCHES, store: store(done('a', 'b', 'p1')), prose: (t) => prose(t, {}), figures, plates });
+      const a = node.querySelector('#fg-a')!;
+      expect(a.classList.contains('fg-plate')).toBe(true);
+      expect(a.querySelector('.fg-code')!.textContent).toBe('Plate 1');
+      expect(a.querySelector('h3')!.textContent).toBe('The a plate');
+      expect(a.querySelector('.fg-plate-art svg')!.getAttribute('data-name')).toBe('a');
+      expect(a.querySelector('.fg-keep')!.textContent).toContain('Keep a.');
+      expect(a.querySelector('.fg-points')).toBeNull();
+      expect(a.querySelector('.fg-from')!.textContent).toContain('The story of a.');
+      expect(a.querySelector('.fg-from a')!.getAttribute('href')).toBe('#/lesson/a');
+      expect(a.querySelector('.rock')).not.toBeNull();
+      expect(node.querySelector('#fg-b')!.querySelector('.fg-points')).not.toBeNull();
+      expect(node.querySelector('#fg-p1 .fg-code')!.textContent).toBe('Plate 3');
+      expect(node.classList.contains('fg-book')).toBe(true);
+    });
+
+    it('lists every plate at the top, the ones not yet earned as empty frames', () => {
+      const { node } = fieldGuideBody({ title: 'Rocks', lessons: PLATED, branches: BRANCHES, store: store(done('a', 'p1')), prose: (t) => prose(t, {}), figures, plates });
+      const thumbs = [...node.querySelectorAll('.fg-contents li')];
+      expect(node.querySelector('.fg-contents-title')!.textContent).toBe('Plates: 2 of 3');
+      expect(thumbs.map((t) => t.classList.contains('fg-locked'))).toEqual([false, true, false]);
+      expect(thumbs[1].querySelector('svg')).toBeNull();
+      expect(thumbs[0].querySelector('svg')).not.toBeNull();
+    });
+
+    it('ignores plates when the course draws none, and shows a lesson whose drawing is missing without one', () => {
+      const off = fieldGuideBody({ title: 'Rocks', lessons: PLATED, store: store(done('a')), prose: (t) => prose(t, {}), figures }).node;
+      expect(off.querySelector('.fg-plate')).toBeNull();
+      expect(off.querySelector('.fg-contents')).toBeNull();
+      const missing = fieldGuideBody({ title: 'Rocks', lessons: PLATED, store: store(done('a')), prose: (t) => prose(t, {}), figures, plates: {} }).node;
+      expect(missing.querySelector('#fg-a .fg-plate-art')!.children.length).toBe(0);
+      expect(missing.querySelector('#fg-a .fg-keep')).not.toBeNull();
+    });
+
+    it('checks a plate in a lesson file', () => {
+      const raw = (p: unknown) => ({ id: 'x', title: 'X', parts: [], plate: p });
+      expect(lessonShapeProblems(raw({ draw: 'card', title: 'T', keep: ['k'] }), 'x')).toEqual([]);
+      expect(lessonShapeProblems(raw({ title: 'T', keep: ['k'] }), 'x')[0]).toContain('"draw"');
+      expect(lessonShapeProblems(raw({ draw: 'card', title: 'T', keep: [] }), 'x')[0]).toContain('"keep"');
+      expect(lessonShapeProblems(raw({ draw: 'card', title: 'T', keep: ['k'], options: [] }), 'x')[0]).toContain('"options"');
+    });
   });
 });

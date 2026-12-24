@@ -12,7 +12,7 @@ import { assetFrom, fromDisk } from './asset';
 import { courseEdits, lessonPieces, type CourseEdits, type CourseEditsOptions, type CoursePiece, type LessonPiecesOptions } from './course';
 import { courseSection } from './course-view';
 import { el, type Child } from './dom';
-import { fieldGuideView } from './field-guide';
+import { fieldGuideView, type PlateDrawing } from './field-guide';
 import { encyclopediaView, useEncyclopedia, type EncyclopediaData } from './encyclopedia';
 import type { FootnoteSet } from './footnote';
 import type { FigureFactory } from './figure';
@@ -153,7 +153,7 @@ export interface CourseOptions<L extends Lesson, S extends Progress, C extends C
    * On by default; false for none, as for a course that shows it inside a
    * page of its own (fieldGuideBody).
    */
-  fieldGuide?: false | { label?: string; intro?: Child };
+  fieldGuide?: false | { label?: string; intro?: Child; plates?: Readonly<Record<string, PlateDrawing>> };
   /** A glossary page at /glossary: the lessons' technical footnotes, and `entries` before them. */
   glossary?: { entries?: GlossaryEntry[]; label?: string };
   /**
@@ -433,7 +433,7 @@ export function defineCourse<L extends Lesson, S extends Progress = Progress, C 
     pages.push({
       path: '/field-guide',
       label: o.fieldGuide?.label ?? 'Field guide',
-      view: fieldGuideView({ title: o.title, lessons: o.lessons, branches: o.branches, store, prose: o.prose, figures: o.figures, lessonPath, noun: o.lesson?.noun, intro: o.fieldGuide?.intro }),
+      view: fieldGuideView({ title: o.title, lessons: o.lessons, branches: o.branches, store, prose: o.prose, figures: o.figures, lessonPath, noun: o.lesson?.noun, intro: o.fieldGuide?.intro, plates: o.fieldGuide?.plates }),
     });
   }
   if (o.review !== false) {
