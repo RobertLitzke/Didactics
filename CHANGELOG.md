@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.51.1 (2026-12-24)
+
+- The page menu puts All courses second, under Home, in place of last.
+
 ## 0.51.0 (2026-12-23)
 
 - Live charts and maps redrawn to sit beside the courses' new diagrams: a

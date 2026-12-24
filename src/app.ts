@@ -507,7 +507,8 @@ export function defineCourse<L extends Lesson, S extends Progress = Progress, C 
   }
   const nav: NavLink[] = (menu ? menu.map((path) => labelled.find((p) => p.path === path)).filter((p) => !!p) : labelled)
     .map((p) => ({ path: p.path, label: p.label }));
-  if (o.catalog) nav.push({ path: '/catalog', label: o.catalog.label ?? 'All courses', href: asset(o.catalog.href) });
+  // All courses comes second, under the course's own home (Rob, 2026-12-23).
+  if (o.catalog) nav.splice(Math.min(1, nav.length), 0, { path: '/catalog', label: o.catalog.label ?? 'All courses', href: asset(o.catalog.href) });
   const live = !!import.meta.env?.PROD && typeof navigator !== 'undefined' && 'serviceWorker' in navigator && location.protocol.startsWith('http');
   const menuFoot = versionFoot({
     version: o.release ? `${o.title} ${o.release.version}${o.release.stage === 'beta' ? ' beta' : ''}` : o.title,

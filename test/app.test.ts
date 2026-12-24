@@ -74,9 +74,9 @@ describe('defineCourse', () => {
     defineCourse({ id: 'in-site', title: 'In a site', lessons: [lesson('a', 1)], figures: { push }, prose: (t) => prose(t, {}), catalog: { href: '../' } });
     await settle();
     const links = [...document.querySelectorAll('.navmenu nav a')];
-    expect(links.map((o) => o.textContent)).toEqual(['Home', 'Field guide', 'Review', 'Settings', 'All courses']);
-    expect(links[4].getAttribute('href')).toBe('../');
-    expect(links[3].classList.contains('here')).toBe(false);
+    expect(links.map((o) => o.textContent)).toEqual(['Home', 'All courses', 'Field guide', 'Review', 'Settings']);
+    expect(links[1].getAttribute('href')).toBe('../');
+    expect(links[4].classList.contains('here')).toBe(false);
     expect(document.querySelector('.navmenu summary')!.textContent).toBe('Home');
   });
 
