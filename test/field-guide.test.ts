@@ -114,7 +114,7 @@ describe('the field guide', () => {
   });
 
   describe('with plates', () => {
-    const plate = (id: string) => ({ draw: 'card', options: { name: id }, title: `The ${id} plate`, keep: [`**Keep ${id}.** For good.`], story: `The story of ${id}.` });
+    const plate = (id: string) => ({ draw: 'card', options: { name: id }, title: `The ${id} plate`, keep: [`**Keep ${id}.** For good.`] });
     const PLATED: L[] = [lesson('a', 1, { plate: plate('a') }), lesson('b', 2), lesson('c', 3, { plate: plate('c') }), lesson('p1', 101, { branch: 'p', code: 'P1', plate: plate('p1') }), { ...lesson('soon', 4, { plate: plate('soon') }), parts: [], coming: true }];
     const plates = { card: (o: Record<string, unknown>) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('data-name', String(o.name)); return s; } };
 
@@ -131,7 +131,6 @@ describe('the field guide', () => {
       expect(a.querySelector('.fg-plate-art svg')!.getAttribute('data-name')).toBe('a');
       expect(a.querySelector('.fg-keep')!.textContent).toContain('Keep a.');
       expect(a.querySelector('.fg-points')).toBeNull();
-      expect(a.querySelector('.fg-from')!.textContent).toContain('The story of a.');
       expect(a.querySelector('.fg-from a')!.getAttribute('href')).toBe('#/lesson/a');
       expect(a.querySelector('.rock')).not.toBeNull();
       expect(node.querySelector('#fg-b')!.querySelector('.fg-points')).not.toBeNull();

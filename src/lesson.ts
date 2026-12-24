@@ -97,8 +97,6 @@ export interface GuidePlate {
   title: string;
   /** Two to four lines worth keeping, each standing on its own. Takes the same markup as a summary. */
   keep: string[];
-  /** One line naming the lesson's story, to remember it by. */
-  story?: string;
 }
 
 /** Whether a block shows on the lab page: a figure not marked `lab: false`, the check, or a paragraph tagged `figure`. */

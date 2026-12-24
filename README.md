@@ -735,20 +735,19 @@ and a lesson gives its plate in its JSON:
 ```json
 "plate": { "draw": "stones", "options": { "species": ["diamond", "graphite"] },
   "title": "Diamond and graphite",
-  "keep": ["**Bonds decide hardness.** …", "**Wet it or break it** before naming a stone …"],
-  "story": "Why a diamond cutter needed a hammer." }
+  "keep": ["**Bonds decide hardness.** …", "**Wet it or break it** before naming a stone …"] }
 ```
 
 A done lesson with a plate then shows as Plate *n* (numbered in the
 course's order among the lessons with plates): the drawing, the `keep`
-lines, and the `story` with a link back to the lesson. The contents at the
+lines, and a link back to the lesson. The contents at the
 top shows every plate as a thumbnail, the ones still to earn as empty frames.
 A lesson without a plate keeps its summary, and without `plates` the guide
 is as before. The summary and the plate say different things: the summary
 recaps the lesson as read, story and all; `keep` holds two to four lines a
 reader would look up a year later (a field mark, a rule of thumb, how a thing
 is named), with no dates, names or anecdotes unless they are the thing to
-remember, and `story` is the one line that brings the lesson back. A plate
+remember (Rob, 2026-12-24: no story line on a plate). A plate
 is drawn in code, in the course's diagram style, never an image file, so
 the guide stays light; it is drawn twice (large and as a thumbnail), so it
 should be quick and still.

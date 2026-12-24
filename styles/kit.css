@@ -1478,7 +1478,6 @@ ol:not(.tree) > .tree-bridge::before { content: none; }
 .fg-keep b.tint { color: inherit !important; }
 .fg-from { margin: 2px 0 0; font-size: 0.85rem; color: var(--ink-soft, var(--muted)); display: flex; flex-direction: column; gap: 2px; }
 .fg-from p { margin: 0; display: inline; }
-.fg-story { font-style: italic; }
 .fg-from a { color: var(--ink-soft, var(--muted)); }
 @media (min-width: 760px) {
   .fg-plate { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); grid-template-areas: "head head" "art keep" "art from" "figs figs"; align-items: start; }

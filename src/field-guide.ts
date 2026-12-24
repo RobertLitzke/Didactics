@@ -166,9 +166,7 @@ export function fieldGuideBody<L extends GuideLesson, S extends Progress>(o: Fie
         el('h3', {}, p.title)),
       el('figure.fg-plate-art', {}, drawn(p)),
       el('ul.fg-keep', {}, p.keep.map((line) => el('li', {}, o.prose(line)))),
-      el('p.fg-from', {},
-        p.story ? el('span.fg-story', {}, o.prose(p.story)) : null,
-        el('a', { href: `#${path}/${l.id}` }, `${noun} ${l.code ?? l.n}: ${l.title}`)),
+      el('p.fg-from', {}, el('a', { href: `#${path}/${l.id}` }, `${noun} ${l.code ?? l.n}: ${l.title}`)),
       figs(l));
 
   const entry = (l: L) => (o.plates && l.plate ? plated(l, l.plate) : plain(l));

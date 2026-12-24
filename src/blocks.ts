@@ -111,7 +111,6 @@ export function lessonShapeProblems(raw: unknown, where: string): string[] {
       if (!str(plate.draw) || !plate.draw) out.push(`${where}: a plate needs "draw", the id of its drawing`);
       if (!str(plate.title) || !(plate.title as string).trim()) out.push(`${where}: a plate needs a "title"`);
       if (!Array.isArray(plate.keep) || !plate.keep.every(str) || plate.keep.length < 1 || plate.keep.length > 5) out.push(`${where}: a plate's "keep" should be one to five lines`);
-      if (plate.story !== undefined && !str(plate.story)) out.push(`${where}: a plate's "story" should be a line of text`);
       if (plate.options !== undefined && (typeof plate.options !== 'object' || plate.options === null || Array.isArray(plate.options))) out.push(`${where}: a plate's "options" should be an object`);
     }
   }
