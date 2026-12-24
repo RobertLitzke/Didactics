@@ -466,7 +466,7 @@ keep its own figure code for the simulations that need it:
 | `hotspots` | `interactive_diagram` | `explore`, `find` | taps numbered spots on a picture to learn each part; or, with `find`, finds each part by name (a wrong tap flashes red and says what it was) |
 | `compare` | `interactive_diagram` | `seen` | wipes between two pictures of one view, by slider or drag; or steps through three or more, with Play |
 | `timeline-live` | `interactive_diagram` | `end`, `order` | plays through time, each event told as it is passed; or, with `order`, taps the events from earliest to latest and each goes on the line |
-| `scale-guess` | `interactive_diagram` | `guess` | picks the size of a hidden bar before it is drawn, marked right or wrong |
+| `scale-guess` | `interactive_diagram` | `guess` | puts the items in order by eye, then the bars grow and what was out of place glides home; or judges one hidden bar in words against the others (see below) |
 | `groups` | `interactive_diagram` | `sorted` | sorts things into two to four groups, one at a time, each ticked or crossed with why; the thing to sort has the ask and its buttons right under it, and the columns come below the text and grow as they fill (as bands across the figure when the things are whole sentences) |
 | `id-key` | `interactive_diagram` | `keyed`, `every` | walks a key of paired choices to a name; with `specimens`, keys out each in turn. With `features` and `taxa` in place of `root`, a key entered anywhere: ticks features in any order until one candidate is left |
 | `id-drill` | `quiz` | | names what each picture shows from a few names; every answer joins the review deck, like the end check's |
@@ -557,6 +557,23 @@ drawing without holding up the lesson.
 ```
 
 A live map is in `maps` (next): `map-live`.
+
+`scale-guess` asks its question in one of three forms, set by its `guess`.
+Pick one a reader can reason out from the bars and the text above them:
+
+```jsonc
+// Put them in order. Values within `near` (a ratio) may go either way round; `items` orders some and draws the rest with the answer.
+"guess": { "order": "up", "ask": "Which holds least?", "ends": ["least", "most"], "near": 1.2, "items": [0, 1, 3], "why": "Drying and aging free it." }
+// Judge a hidden bar in words. `also` hides others that would give it away; `mark` is a dashed line to judge it against; `why` has a line for each option.
+"guess": { "item": 3, "also": [4], "ask": "How does it compare?", "options": ["Shorter", "Much longer"], "answer": 1, "why": ["…", "…"], "mark": { "value": 50, "label": "half" } }
+// Pick from numbers, only where the other bars let a reader place it.
+"guess": { "item": 1, "ask": "How tall?", "options": [30, 115, 400] }
+```
+
+`"max"` beside `items` carries an even scale past its longest bar, so a hidden
+one does not show its size by the room left for it. A guess is kept in its
+own words, so a block can change form without marking an earlier reader's
+pick; a figure in code does the same with `guessFirst`'s `version`.
 
 ### Maps of real places
 

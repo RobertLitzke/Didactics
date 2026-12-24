@@ -825,6 +825,13 @@ export interface GuessFirstOptions {
   after: (guess: number) => void;
   /** The lock-in button's words. Default "Lock it in". */
   lockText?: string;
+  /**
+   * Set it, and raise it, when the options change their meaning. A pick is
+   * kept as its place in the list, so one kept under an earlier version could
+   * stand for something the reader never said: it is let go, and the question
+   * is asked afresh.
+   */
+  version?: number;
 }
 
 /**
@@ -848,7 +855,7 @@ export function guessFirst(t: Task, f: { controls: HTMLElement; readout: HTMLEle
   const go = lockIn(o.lockText ?? 'Lock it in', () => {
     const guess = pick.picked();
     if (guess < 0 || open) return;
-    if (!t.card) t.keep(guess);
+    if (!t.card) t.keep(o.version ? { guess, version: o.version } : guess);
     pick.freeze(true);
     go.remove();
     lock(o.sliders, false);
@@ -864,8 +871,10 @@ export function guessFirst(t: Task, f: { controls: HTMLElement; readout: HTMLEle
   f.controls.prepend(pick.node, go);
   f.readout.textContent = o.ask;
   queueMicrotask(() => {
-    if (!t.card && typeof t.kept === 'number' && !open) {
-      pick.pick(t.kept);
+    const kept = t.kept as { guess?: unknown; version?: unknown } | undefined;
+    const was = o.version ? (kept?.version === o.version ? kept.guess : undefined) : t.kept;
+    if (!t.card && typeof was === 'number' && !open) {
+      pick.pick(was);
       go.click();
     }
   });

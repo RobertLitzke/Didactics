@@ -4,7 +4,7 @@
 //   hotspots       a picture with points to tap: explore what each part is, or find each by name
 //   compare        two pictures of one view, wiped across; or several, stepped through in order
 //   timeline-live  a timeline to play through, or to put in order
-//   scale-guess    a scale comparison with one bar hidden until the reader guesses it
+//   scale-guess    a scale comparison to put in order by eye, or to judge one hidden bar against the others
 //   groups         things to sort into groups, one at a time, each marked right or wrong
 //   id-key         a key of paired choices that walks to a name, with specimens to key out
 //   id-key         (or) a key entered anywhere: tick features in any order until one is left
@@ -33,7 +33,7 @@ import { el, svg } from './dom';
 import { block, colorProblem, drawScale, framing, isNum, isStr, kit, lineHeight, list, loaded, marks, sayValue, sayWhen, settle, checkScale, checkTimeline, textWidth, wrap, type ChartsOptions, type Kit, type ScaleOptions, type TimelineEvent, type TimelineOptions, type TreeNode } from './charts';
 import { check } from './check';
 import { label, line } from './draw';
-import { figure, frame, guessFirst, placeable, player, slider, startRng, verdict, type FigureFactory, type Frame, type Options, type Task } from './figure';
+import { choices, figure, frame, guessFirst, lockIn, reducedMotion, placeable, player, slider, startRng, tellCard, verdict, type FigureFactory, type Frame, type Options, type Task } from './figure';
 import { credit, photoFigure, type Photo, type PhotoLibrary } from './photos';
 import { oneOf, shuffle } from './rng';
 import { ground, SHEET } from './sheet';
@@ -688,46 +688,152 @@ function timelineLive(env: Env): FigureFactory {
 
 // ---- Scale, guess first ---------------------------------------------------------------------
 
+/** The size of one bar, picked from numbers. Only where the other bars let a reader place it. */
+export interface GuessNumber {
+  /** Which item's bar is hidden, from 0. */
+  item: number;
+  ask: string;
+  /** Values to choose from, in the items' units; the item's own value among them. */
+  options: number[];
+}
+
+/** One hidden bar judged against what is on the screen, in words. */
+export interface GuessWords {
+  /** Which item's bar is hidden, from 0. */
+  item: number;
+  ask: string;
+  /** What to choose from: "Longer than the salt's", "About half as long". */
+  options: string[];
+  /** The right one, from 0. */
+  answer: number;
+  /** A line for each option saying why it is right or wrong. */
+  why?: string[];
+  /** Other items hidden with it, because their bars would give it away. */
+  also?: number[];
+  /** A dashed line down across the bars, to judge the hidden one against. */
+  mark?: { value: number; label: string };
+}
+
+/** The items put in order by eye, before any length is shown. */
+export interface GuessOrder {
+  /** "up" from the smallest at the top, "down" from the largest. */
+  order: 'up' | 'down';
+  ask: string;
+  /** Words at the top and bottom of the empty rows; default "least" and "most". */
+  ends?: [string, string];
+  /** The items to put in order, from 0; the rest are drawn with the answer. Default all. */
+  items?: number[];
+  /** Two values within this ratio of each other may go either way round (1.2 is a fifth). Default 1. */
+  near?: number;
+  /** Said once the bars are drawn: what puts them in that order. */
+  why?: string;
+}
+
 export interface ScaleGuessOptions extends ScaleOptions {
-  guess: {
-    /** Which item's bar is hidden, from 0. */
-    item: number;
-    ask: string;
-    /** Values to choose from, in the items' units; the item's own value among them. */
-    options: number[];
-  };
+  guess: GuessNumber | GuessWords | GuessOrder;
   textLines?: number;
 }
+
+const isIndex = (v: unknown, n: number): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) < n;
 
 function checkScaleGuess(k: Kit) {
   return (o: Record<string, unknown>): string[] => {
     const out = [...checkScale(o, k), ...linesProblem(o)];
     const g = o.guess as Record<string, unknown> | undefined;
     const items = list(o, 'items') ?? [];
-    if (!isRecord(g)) return [...out, 'needs "guess": { "item", "ask", "options" }'];
-    if (!(Number.isInteger(g.item) && (g.item as number) >= 0 && (g.item as number) < items.length)) out.push('"guess": "item" should be the index of one of the items');
+    const n = items.length;
+    if (!isRecord(g)) return [...out, 'needs "guess": { "item", "ask", "options" } or { "order", "ask" }'];
     if (!isStr(g.ask)) out.push('"guess": "ask" should be text');
-    if (!Array.isArray(g.options) || g.options.length < 2 || !g.options.every(isNum)) out.push('"guess": "options" should be two or more numbers');
-    else if (Number.isInteger(g.item) && items[g.item as number] && !g.options.includes((items[g.item as number] as { value: number }).value)) out.push('"guess": "options" should include the item\'s own value');
+    if (g.order !== undefined) {
+      if (g.order !== 'up' && g.order !== 'down') out.push('"guess": "order" should be "up" or "down"');
+      if (g.items !== undefined && !(Array.isArray(g.items) && g.items.every((i) => isIndex(i, n)) && new Set(g.items).size === g.items.length)) out.push('"guess": "items" should be indexes of the items to order, each once');
+      const m = Array.isArray(g.items) ? g.items.length : n;
+      if (m < 2 || m > 8) out.push('"guess": two to eight items can be put in order');
+      if (new Set(items.map((it) => (it as { label?: unknown } | null)?.label)).size < n) out.push('"guess": an item to order needs a "label" of its own');
+      if (g.ends !== undefined && !(Array.isArray(g.ends) && g.ends.length === 2 && g.ends.every(isStr))) out.push('"guess": "ends" should be two words, for the top and the bottom');
+      if (g.near !== undefined && !(isNum(g.near) && g.near >= 1)) out.push('"guess": "near" should be a ratio, 1 or more');
+      if (g.why !== undefined && !isStr(g.why)) out.push('"guess": "why" should be text');
+      return out;
+    }
+    if (!isIndex(g.item, n)) out.push('"guess": "item" should be the index of one of the items');
+    const opts = g.options;
+    if (Array.isArray(opts) && opts.length >= 2 && opts.every(isStr)) {
+      if (!isIndex(g.answer, opts.length)) out.push('"guess": "answer" should be the index of one of its options');
+      if (g.why !== undefined && !(Array.isArray(g.why) && g.why.length === opts.length && g.why.every(isStr))) out.push('"guess": "why" should be a line for each option');
+      if (g.also !== undefined && !(Array.isArray(g.also) && g.also.every((i) => isIndex(i, n)))) out.push('"guess": "also" should be indexes of items');
+      else if (n <= 1 + ((g.also as number[] | undefined)?.length ?? 0)) out.push('"guess": at least one bar should show, to judge the hidden one against');
+      const m = g.mark as Record<string, unknown> | undefined;
+      if (m !== undefined && !(isRecord(m) && isNum(m.value) && isStr(m.label) && !o.log)) out.push('"guess": "mark" should be { "value", "label" }, on an even scale');
+      return out;
+    }
+    if (!Array.isArray(opts) || opts.length < 2 || !opts.every(isNum)) out.push('"guess": "options" should be two or more numbers, or two or more choices in words with an "answer"');
+    else if (isIndex(g.item, n) && !opts.includes((items[g.item] as { value: number }).value)) out.push('"guess": "options" should include the item\'s own value');
     return out;
   };
 }
 
+/** A move from 0 to 1 that slows as it lands, `after` seconds from now; straight to 1 under reduced motion or with no frames. */
+function move(draw: (at: number) => void, seconds: number, after = 0): void {
+  if (reducedMotion() || typeof requestAnimationFrame !== 'function') return draw(1);
+  const from = performance.now() + after * 1000;
+  const step = (now: number) => {
+    const at = Math.min(1, Math.max(0, (now - from) / 1000 / seconds));
+    draw(1 - (1 - at) ** 3);
+    if (at < 1) requestAnimationFrame(step);
+  };
+  draw(0);
+  requestAnimationFrame(step);
+}
+
+/** A drawn row's bar grows from its foot, its value riding on the end. */
+function grow(row: Element, seconds = 0.9): void {
+  const [, bar, says] = Array.from(row.children);
+  const x = Number(row.getAttribute('data-x'));
+  const w = Number(/h([\d.]+)/.exec(bar.getAttribute('d') ?? '')?.[1] ?? 0);
+  move((at) => {
+    bar.setAttribute('transform', `translate(${(x * (1 - at)).toFixed(2)} 0) scale(${Math.max(0.001, at).toFixed(4)} 1)`);
+    says.setAttribute('transform', `translate(${(-w * (1 - at)).toFixed(2)} 0)`);
+  }, seconds);
+}
+
+const rowsOf = (drawing: Element) => Array.from(drawing.querySelectorAll<SVGElement>('.fig-scale-row'));
+
 /**
- * A scale comparison with one bar hidden: the reader picks its size from a few
- * values before it is drawn, and the pick is marked right or wrong as the bar
- * appears. "guess" is done once it is drawn.
+ * The fewest items to move to put `seq` in order, smallest first (or largest,
+ * with `sign` -1), as their places in it. Two values within `near` of each
+ * other can go either way round.
+ */
+export function outOfPlace(seq: readonly number[], near = 1, sign = 1): number[] {
+  const fine = (a: number, b: number) => (sign > 0 ? a <= b * near : a * near >= b);
+  let best: number[] | null = null;
+  for (let set = 0; set < 2 ** seq.length; set++) {
+    const out = seq.map((_, i) => i).filter((i) => set & (1 << i));
+    if (best && out.length >= best.length) continue;
+    const left = seq.filter((_, i) => !(set & (1 << i)));
+    if (left.every((a, i) => left.slice(i + 1).every((b) => fine(a, b)))) best = out;
+  }
+  return best ?? [];
+}
+
+/**
+ * A scale comparison judged before it is drawn. The question takes one of
+ * three forms, by its options: put the items in order by eye; judge a hidden
+ * bar in words against the others; or pick its size from numbers, where the
+ * other bars let a reader place it. "guess" is done once the lengths show.
  */
 function scaleGuess(env: Env): FigureFactory {
   const { k } = env;
   return live<ScaleGuessOptions>(['guess'], checkScaleGuess(k), (o, t, ctx) => {
     const units = ctx.save.units;
-    const hidden = o.guess.item;
-    const svgOf = (hide?: number) => drawScale(k, units, o, hide).node.querySelector('svg')!;
+    const g = o.guess;
+    if ('order' in g) return orderScale(k, units, o, g, t);
+    const inWords = 'answer' in g;
+    const mark = inWords ? g.mark : undefined;
+    const svgOf = (hide?: number[]) => drawScale(k, units, o, { hide, mark }).node.querySelector('svg')!;
+    const hidden = [g.item, ...(inWords ? g.also ?? [] : [])];
     const drawing = svgOf(hidden);
     const f = frame({ drawing, lines: o.textLines ?? 2 });
-    const item = o.items[hidden];
-    const answer = o.guess.options.indexOf(item.value);
+    const item = o.items[g.item];
     const reveal = () => {
       const shown = svgOf();
       drawing.setAttribute('viewBox', shown.getAttribute('viewBox')!);
@@ -735,19 +841,178 @@ function scaleGuess(env: Env): FigureFactory {
       say(f.readout, `${item.label}: ${item.says ?? sayValue(item.value, o, units)}.`);
       t.done();
     };
-    if (t.restored) {
+    if (!inWords) {
+      if (t.restored) {
+        reveal();
+        return f.node;
+      }
+      guessFirst(t, f, {
+        ask: g.ask,
+        options: g.options.map((v) => sayValue(v, o, units)),
+        answer: g.options.indexOf(item.value),
+        sliders: [],
+        after: reveal,
+      });
+      return f.node;
+    }
+    // A pick is kept in its own words, so one made when the block asked something else is not taken for an answer to this.
+    const kept = isRecord(t.kept) && isStr(t.kept.said) ? g.options.indexOf(t.kept.said) : -1;
+    if (t.restored && kept < 0) {
       reveal();
       return f.node;
     }
-    guessFirst(t, f, {
-      ask: o.guess.ask,
-      options: o.guess.options.map((v) => sayValue(v, o, units)),
-      answer,
-      sliders: [],
-      after: reveal,
+    const pick = choices(g.options, () => (go.disabled = false));
+    const lockUp = () => {
+      const at = pick.picked();
+      if (at < 0) return;
+      t.keep({ said: g.options[at] });
+      go.remove();
+      reveal();
+      tellCard(t, pick.mark(g.answer, g.why));
+    };
+    const go = lockIn('Lock it in', () => {
+      lockUp();
+      for (const i of hidden) grow(rowsOf(drawing)[i]);
     });
+    go.disabled = true;
+    f.controls.append(pick.node, go);
+    f.readout.textContent = g.ask;
+    if (kept >= 0) {
+      pick.pick(kept);
+      lockUp();
+    }
     return f.node;
   });
+}
+
+/** The names go into empty rows as the reader taps them; then the bars grow where they were put, and what is out of place glides to where it belongs. */
+function orderScale(k: Kit, units: Parameters<typeof drawScale>[1], o: ScaleGuessOptions, g: GuessOrder, t: Task): HTMLElement {
+  const draw = (rowH?: number) => drawScale(k, units, o, { rowH }).node.querySelector('svg')!;
+  // Every row as tall as the tallest, so any name fits any row.
+  const drawing = draw(Math.max(...rowsOf(draw()).map((r) => Number(r.getAttribute('data-h')))));
+  const f = frame({ drawing, lines: o.textLines ?? 4 });
+  const rows = rowsOf(drawing);
+  const x0 = Number(rows[0].getAttribute('data-x'));
+  const h = Number(rows[0].getAttribute('data-h'));
+  const top = Number(rows[0].getAttribute('data-y'));
+  const asked = g.items ?? o.items.map((_, i) => i);
+  const rest = o.items.map((_, i) => i).filter((i) => !asked.includes(i));
+  const sign = g.order === 'up' ? 1 : -1;
+  const near = g.near ?? 1;
+  const value = (i: number) => o.items[i].value;
+  const put = (i: number, slot: number) => rows[i].setAttribute('transform', `translate(0 ${(top + slot * h - Number(rows[i].getAttribute('data-y'))).toFixed(2)})`);
+  const part = (i: number, nth: number) => rows[i].children[nth] as SVGElement;
+
+  const slots = svg('g');
+  rows[0].before(slots);
+  const ends = g.ends ?? (g.order === 'up' ? ['least', 'most'] : ['most', 'least']);
+  let order: number[] = [];
+
+  const paint = () => {
+    slots.replaceChildren(
+      ...asked.flatMap((_, slot) => {
+        const mid = top + (slot + 0.5) * h;
+        const end = slot === 0 ? ends[0] : slot === asked.length - 1 ? ends[1] : '';
+        return [
+          svg('rect', { x: x0, y: mid - 10, width: 34, height: 20, rx: 3, fill: 'none', stroke: k.soft, 'stroke-width': 1.3, 'stroke-dasharray': '4 3' }),
+          ...block(x0 + 17, mid + 4.5, [String(slot + 1)], 'sub', { anchor: 'middle', soft: true }),
+          ...(end ? block(x0 + 42, mid + 4.5, [end], 'sub', { soft: true }) : []),
+        ];
+      }),
+      ...(rest.length ? block(x0 + 6, top + (asked.length + 0.5) * h, wrap(`${rest.length === 1 ? 'One more bar comes' : `${rest.length} more bars come`} with the answer.`, W - x0 - 20, 'sub'), 'sub', { soft: true }) : []),
+    );
+    rows.forEach((r, i) => {
+      const slot = order.indexOf(i);
+      r.setAttribute('display', slot < 0 ? 'none' : 'inline');
+      part(i, 1).setAttribute('display', 'none');
+      part(i, 2).setAttribute('display', 'none');
+      if (slot >= 0) put(i, slot);
+    });
+  };
+
+  /** Where everything belongs, leaving alone what the reader had right. */
+  const settleInto = (seq: readonly number[], moved: ReadonlySet<number>) => {
+    const at = seq.filter((i) => !moved.has(i));
+    for (const i of [...seq.filter((j) => moved.has(j)), ...rest]) {
+      const wrong = (slot: number) => at.reduce((sum, j, s) => sum + (value(i) !== value(j) && (s < slot) !== (sign * (value(j) - value(i)) < 0) ? 1 : 0), 0);
+      let best = 0;
+      for (let s = 1; s <= at.length; s++) if (wrong(s) < wrong(best)) best = s;
+      at.splice(best, 0, i);
+    }
+    return at;
+  };
+
+  const reveal = (seq: readonly number[] | null, live: boolean) => {
+    const given = seq ?? [...asked].sort((a, b) => sign * (value(a) - value(b)));
+    const out = new Set(outOfPlace(given.map(value), near, sign).map((p) => given[p]));
+    const final = settleInto(given, out);
+    slots.replaceChildren();
+    f.controls.replaceChildren();
+    rows.forEach((r, i) => {
+      for (const key of ['display', 'tabindex', 'role', 'aria-label']) r.removeAttribute(key);
+      r.classList.remove('fig-tap');
+      part(i, 1).removeAttribute('display');
+      part(i, 2).removeAttribute('display');
+      if (out.has(i)) {
+        for (const [key, v] of Object.entries({ 'fill-opacity': 0.45, stroke: k.ink, 'stroke-width': 1.4, 'stroke-dasharray': '4 3' })) part(i, 1).setAttribute(key, String(v));
+        r.classList.add('moved');
+      }
+    });
+    const start = (i: number) => (given.includes(i) ? given.indexOf(i) : given.length + rest.indexOf(i));
+    const glideTo = (at: number) => rows.forEach((_, i) => put(i, start(i) + (final.indexOf(i) - start(i)) * at));
+    if (live) {
+      rows.forEach((r, i) => {
+        if (given.includes(i)) return grow(r);
+        // What was not asked about comes in once the rest have found their places.
+        move((at) => r.setAttribute('opacity', at.toFixed(3)), 0.6, 1.7);
+      });
+      if (out.size || rest.length) move(glideTo, 0.8, 1.5);
+      else glideTo(1);
+    } else glideTo(1);
+    if (seq) {
+      const m = given.length;
+      const lead = !out.size ? (near > 1 ? `All ${m} where they belong.` : `All ${m} in order.`)
+        : `${m - out.size} of ${m} where they belong. ${out.size === 1 ? 'The dashed one moved.' : `The ${out.size} dashed ones moved.`}`;
+      say(f.readout, lead, g.why ?? '');
+    } else f.readout.textContent = g.why ?? '';
+    t.done();
+  };
+
+  // The order is kept as names, so one kept by the block's earlier question is not taken for an answer to this one.
+  const names = isRecord(t.kept) && Array.isArray(t.kept.order) ? t.kept.order : [];
+  const kept = names.map((name) => o.items.findIndex((it) => it.label === name));
+  const whole = kept.length === asked.length && new Set(kept).size === kept.length && kept.every((i) => asked.includes(i));
+  if (whole || t.restored) {
+    reveal(whole ? kept : null, false);
+    return f.node;
+  }
+
+  const muddle = shuffle(asked, startRng(t));
+  const chips = muddle.map((i) => el('button.chip', { type: 'button', onclick: () => tap(i) }) as HTMLButtonElement);
+  const go = lockIn('Show the bars', () => {
+    if (order.length < asked.length) return;
+    t.keep({ order: order.map((i) => o.items[i].label) });
+    reveal(order, true);
+  });
+  const show = () => {
+    paint();
+    chips.forEach((c, j) => {
+      const slot = order.indexOf(muddle[j]);
+      c.textContent = `${slot < 0 ? '' : `${slot + 1}. `}${o.items[muddle[j]].label}`;
+      c.classList.toggle('on', slot >= 0);
+      c.setAttribute('aria-pressed', String(slot >= 0));
+    });
+    go.disabled = order.length < asked.length;
+  };
+  function tap(i: number) {
+    order = order.includes(i) ? order.filter((j) => j !== i) : [...order, i];
+    show();
+  }
+  asked.forEach((i) => tappable(rows[i], `Take back ${o.items[i].label}`, () => order.includes(i) && f.controls.contains(go) && tap(i)));
+  f.controls.append(el('div.chips.fig-choices.fig-sequence', {}, chips), go);
+  f.readout.textContent = `${g.ask} Tap them in turn; tap one again to take it back.`;
+  show();
+  return f.node;
 }
 
 // ---- Groups -----------------------------------------------------------------------------------

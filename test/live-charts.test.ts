@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { checkSteps } from '../src/check';
 import { standaloneFigure, testContext, type FigureContext } from '../src/figure';
 import { lessonProblems, type Lesson } from '../src/lesson';
-import { liveCharts, LIVE_CHART_IDS } from '../src/live-charts';
+import { liveCharts, LIVE_CHART_IDS, outOfPlace } from '../src/live-charts';
 import { liveMapOptionsProblems, makeRelief, maps, mercator, type Relief } from '../src/maps';
 import { emptyProgress } from '../src/progress';
 import { makeRng } from '../src/rng';
@@ -208,6 +208,95 @@ describe('live charts', () => {
     expect(words()).toContain('115 m');
     expect(h.node.querySelector('.chip.wrong')).not.toBeNull();
     expect(await settled(h.done)).toBe(true);
+  });
+
+  const memoed = (kept: unknown, restored = true): FigureContext => ({ ...testContext(save), memo: { restored, kept, keep: () => {} } });
+  const BARS = { unit: 'mg', items: [{ label: 'Peas', value: 100 }, { label: 'Tomatoes', value: 250 }, { label: 'Kombu', value: 2200 }, { label: 'Parmesan', value: 1600 }] };
+  const WORDS = { ...BARS, guess: { item: 3, also: [2], ask: 'Next to ripe tomatoes?', options: ['Less', 'About the same', 'Far more'], answer: 2, why: ['Aging adds it.', 'Aging adds it.', 'Two years of aging free it.'], mark: { value: 250, label: 'tomatoes' } } };
+  const ORDER = { ...BARS, guess: { order: 'up', ask: 'Least first.', why: 'Drying and aging free it.' } };
+  const texts = (n: Element) => [...n.querySelectorAll('text')].map((x) => x.textContent);
+  const said = (n: Element) => n.querySelector('.fig-readout')!.textContent!;
+  const tapAll = (n: Element, names: string[]) => names.forEach((name) => click([...n.querySelectorAll('.chip')].find((c) => c.textContent!.endsWith(name))!));
+
+  it('scale-guess: judges a hidden bar in words, and says why', async () => {
+    let kept: unknown;
+    const h = build('scale-guess', 'guess', WORDS, { ...testContext(save), memo: { restored: false, keep: (v) => (kept = v) } });
+    expect(texts(h.node).filter((x) => x === '?')).toHaveLength(2);
+    expect(texts(h.node)).toContain('tomatoes');
+    expect(texts(h.node)).not.toContain('1,600 mg');
+    tapAll(h.node, ['About the same']);
+    click(h.node.querySelector('.fig-choices + .btn')!);
+    expect(texts(h.node)).toContain('1,600 mg');
+    expect(h.node.querySelector('.chip.wrong')).not.toBeNull();
+    expect(h.node.querySelector('.fig-verdict')!.textContent).toMatch(/Two years/);
+    expect(await settled(h.done)).toBe(true);
+    // Coming back, the same pick is marked the same.
+    expect(build('scale-guess', 'guess', WORDS, memoed(kept)).node.querySelector('.chip.wrong')!.textContent).toBe('About the same');
+  });
+
+  it('scale-guess: puts the items in order, then the bars show what was out of place', async () => {
+    let kept: unknown;
+    const h = build('scale-guess', 'guess', ORDER, { ...testContext(save), memo: { restored: false, keep: (v) => (kept = v) } });
+    const go = () => h.node.querySelector<HTMLButtonElement>('.fig-choices + .btn')!;
+    const rows = () => [...h.node.querySelectorAll('.fig-scale-row')];
+    expect(rows().every((r) => r.getAttribute('display') === 'none')).toBe(true);
+    tapAll(h.node, ['Peas', 'Kombu', 'Tomatoes']);
+    expect(go().disabled).toBe(true);
+    // Taken back, the ones after it move up.
+    tapAll(h.node, ['Kombu']);
+    expect([...h.node.querySelectorAll('.chip.on')].map((c) => c.textContent).sort()).toEqual(['1. Peas', '2. Tomatoes']);
+    tapAll(h.node, ['Kombu', 'Parmesan']);
+    click(go());
+    expect(said(h.node)).toMatch(/3 of 4 where they belong\. The dashed one moved\. Drying/);
+    expect(h.node.querySelectorAll('.moved')).toHaveLength(1);
+    expect(await settled(h.done)).toBe(true);
+    expect(kept).toEqual({ order: ['Peas', 'Tomatoes', 'Kombu', 'Parmesan'] });
+    expect(said(build('scale-guess', 'guess', ORDER, memoed(kept)).node)).toMatch(/3 of 4/);
+    const right = build('scale-guess', 'guess', ORDER);
+    tapAll(right.node, ['Peas', 'Tomatoes', 'Parmesan', 'Kombu']);
+    click(right.node.querySelector('.fig-choices + .btn')!);
+    expect(said(right.node)).toMatch(/All 4 in order/);
+  });
+
+  it('scale-guess: some of the items to order, the rest drawn with the answer', () => {
+    const h = build('scale-guess', 'guess', { ...BARS, guess: { order: 'down', items: [0, 2], ask: 'Most first.' } });
+    expect(h.node.querySelectorAll('.chip')).toHaveLength(2);
+    tapAll(h.node, ['Kombu', 'Peas']);
+    click(h.node.querySelector('.fig-choices + .btn')!);
+    expect(said(h.node)).toMatch(/All 2 in order/);
+    expect([...h.node.querySelectorAll('.fig-scale-row')].every((r) => !r.hasAttribute('display'))).toBe(true);
+  });
+
+  it('scale-guess: near values go either way round, and as little as possible is moved', () => {
+    expect(outOfPlace([1, 2, 3])).toEqual([]);
+    expect(outOfPlace([3, 1, 2])).toEqual([0]);
+    expect(outOfPlace([3, 2, 1], 1, -1)).toEqual([]);
+    expect(outOfPlace([14, 15, 12, 13, 7, 4], 1.3, -1)).toEqual([]);
+    expect(outOfPlace([7, 15, 14, 4], 1.3, -1)).toEqual([0]);
+  });
+
+  it('scale-guess: a number kept by an earlier form of the block marks nothing, and shows the bars', () => {
+    for (const o of [WORDS, ORDER]) {
+      const h = build('scale-guess', 'guess', o, memoed(1));
+      expect(h.node.querySelector('.fig-verdict, .chip, .moved')).toBeNull();
+      expect(said(h.node)).not.toMatch(/where they belong|in order/);
+      expect(texts(h.node)).toContain('1,600 mg');
+      // Kept but never finished: asked afresh.
+      expect(build('scale-guess', 'guess', o, memoed(1, false)).node.querySelector('.chip.on')).toBeNull();
+    }
+    // And a pick kept in words is no number to the old form.
+    expect(build('scale-guess', 'guess', OPTIONS['scale-guess'], memoed({ said: 'Less' }, false)).node.querySelector('.chip.on')).toBeNull();
+  });
+
+  it('scale-guess: says what is wrong with each form', () => {
+    const bad = (guess: object, more: object = {}) => LIVE['scale-guess'].options!({ ...BARS, ...more, guess: { ask: 'Q', ...guess } }).join(' ');
+    expect(bad({ order: 'sideways' })).toMatch(/"up" or "down"/);
+    expect(bad({ order: 'up', items: [1] })).toMatch(/two to eight/);
+    expect(bad({ order: 'up', items: [1, 9] })).toMatch(/indexes/);
+    expect(bad({ item: 1, options: ['a', 'b'] })).toMatch(/"answer"/);
+    expect(bad({ item: 1, options: ['a', 'b'], answer: 0, why: ['a'] })).toMatch(/a line for each/);
+    expect(bad({ item: 1, options: ['a', 'b'], answer: 0, mark: { value: 3, label: 'x' } }, { log: true })).toMatch(/even scale/);
+    expect(bad({ item: 1, options: ['a', 'b'], answer: 0 }, { max: -1 })).toMatch(/"max"/);
   });
 
   it('groups: files each thing in its right group, ticked or crossed', async () => {

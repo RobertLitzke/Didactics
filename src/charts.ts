@@ -82,6 +82,18 @@ export interface ScaleOptions extends Framing {
   quantity?: Quantity;
   /** Bars by ratio, for things a thousand times apart; the axis is marked at each power of ten. */
   log?: boolean;
+  /** The value at the right end of an even scale, when it should reach past the longest bar. */
+  max?: number;
+}
+
+/** How `scale-guess` draws its bars. */
+export interface ScaleDraw {
+  /** Items still to be guessed. */
+  hide?: readonly number[];
+  /** A dashed line down across the bars at a value, to judge them against. */
+  mark?: { value: number; label: string };
+  /** The least height of a row. */
+  rowH?: number;
 }
 
 export interface TimelineEvent {
@@ -294,16 +306,18 @@ export function sayValue(v: number, o: ScaleOptions, units: Units): string {
   return `${v.toLocaleString('en-US')}${o.unit ? ` ${o.unit}` : ''}`;
 }
 
-/** `hide` is an item still to be guessed: its bar is a dashed box of no particular length, and the others are drawn as if it were not there. */
-export function drawScale(k: Kit, units: Units, o: ScaleOptions, hide = -1): FigureHandle {
+/** `hide` is an item still to be guessed: its bar is a dashed box of no particular length, and the others are drawn as if it were not there. Each item is a `g.fig-scale-row` holding its name, bar and value, with `data-x` where its bar starts and `data-y` and `data-h` for its row. */
+export function drawScale(k: Kit, units: Units, o: ScaleOptions, how: number | ScaleDraw = {}): FigureHandle {
+  const { hide = [], mark, rowH: least = 29 }: ScaleDraw = typeof how === 'number' ? { hide: [how] } : how;
+  const hidden = (i: number) => hide.includes(i);
   return chart(k, o, (s, top) => {
-    const says = o.items.map((it, i) => wrap(i === hide ? '?' : (it.says ?? sayValue(it.value, o, units)), 128, 'sub', true));
+    const says = o.items.map((it, i) => wrap(hidden(i) ? '?' : (it.says ?? sayValue(it.value, o, units)), 128, 'sub', true));
     const labels = o.items.map((it) => wrap(it.label, 138, 'sub', it.bold));
     const labelW = Math.min(138, Math.max(...labels.flatMap((ls, i) => ls.map((t) => textWidth(t, 'sub', o.items[i].bold) + 2))));
     const x0 = 12 + labelW + 8;
     const room = W - x0 - Math.max(...says.flat().map((t) => textWidth(t, 'sub', true))) - 16;
-    const values = o.items.filter((_, i) => i !== hide).map((it) => it.value);
-    const hi = Math.max(...values);
+    const values = o.items.filter((_, i) => !hidden(i)).map((it) => it.value);
+    const hi = Math.max(o.max ?? 0, ...values);
     let len: (v: number) => number;
     const ticks: number[] = [];
     if (o.log) {
@@ -314,17 +328,20 @@ export function drawScale(k: Kit, units: Units, o: ScaleOptions, hide = -1): Fig
     } else len = (v) => (hi > 0 ? (Math.max(0, v) / hi) * room : 0);
     let y = top;
     const bars: SVGElement[] = [];
+    /** Where each row's value is written, for the mark's line to pass it by. */
+    const written: { from: number; to: number; y0: number; y1: number }[] = [];
     o.items.forEach((it, i) => {
-      const rowH = Math.max(29, Math.max(labels[i].length, says[i].length) * lineHeight('sub') + 10);
+      const rowH = Math.max(least, Math.max(labels[i].length, says[i].length) * lineHeight('sub') + 10);
       const c = k.color(it.color, i);
-      const w = i === hide ? 34 : Math.max(3, len(it.value));
+      const w = hidden(i) ? 34 : Math.max(3, len(it.value));
       const mid = y + rowH / 2;
       const first = (lines: string[]) => mid + 4 - ((lines.length - 1) * lineHeight('sub')) / 2;
-      bars.push(
-        ...block(x0 - 8, first(labels[i]), labels[i], 'sub', { anchor: 'end', bold: it.bold, fill: it.color && it.bold && i !== hide ? k.deep(c) : k.ink }),
-        svg('path', { d: `M${x0} ${mid - 10}h${(w - 3).toFixed(1)}q3 0 3 3v14q0 3 -3 3h-${(w - 3).toFixed(1)}z`, ...(i === hide ? { fill: 'none', stroke: k.soft, 'stroke-width': 1.3, 'stroke-dasharray': '4 3' } : { fill: c }) }),
-        ...block(x0 + w + 6, first(says[i]), says[i], 'sub', { bold: true, fill: k.ink }),
-      );
+      bars.push(svg('g', { class: 'fig-scale-row', 'data-x': x0, 'data-y': y.toFixed(1), 'data-h': rowH },
+        svg('g', {}, ...block(x0 - 8, first(labels[i]), labels[i], 'sub', { anchor: 'end', bold: it.bold, fill: it.color && it.bold && !hidden(i) ? k.deep(c) : k.ink })),
+        svg('path', { d: `M${x0} ${mid - 10}h${(w - 3).toFixed(1)}q3 0 3 3v14q0 3 -3 3h-${(w - 3).toFixed(1)}z`, ...(hidden(i) ? { fill: 'none', stroke: k.soft, 'stroke-width': 1.3, 'stroke-dasharray': '4 3' } : { fill: c }) }),
+        svg('g', {}, ...block(x0 + w + 6, first(says[i]), says[i], 'sub', { bold: true, fill: k.ink })),
+      ));
+      written.push({ from: x0 + w + 2, to: x0 + w + 10 + Math.max(...says[i].map((t) => textWidth(t, 'sub', true))), y0: mid - 11, y1: mid + 11 });
       y += rowH;
     });
     // On a log axis a mark is left out where its words would run into the last one's.
@@ -339,7 +356,18 @@ export function drawScale(k: Kit, units: Units, o: ScaleOptions, hide = -1): Fig
       s.append(...block(x, y + 18, [words], 'fine', { soft: true, anchor: 'middle' }));
     }
     s.append(...bars, line(x0, top, x0, y, k.soft, 1.4));
-    return ticks.length ? y + 22 : y;
+    if (mark) {
+      const x = x0 + len(mark.value);
+      const half = textWidth(mark.label, 'fine', true) / 2;
+      let from = top - 2;
+      for (const r of [...written.filter((r) => x > r.from && x < r.to), { y0: y + 5, y1: y + 5 }]) {
+        if (r.y0 > from) s.append(line(x, from, x, r.y0, k.ink, 1.4, { 'stroke-dasharray': '4 3' }));
+        from = r.y1;
+      }
+      s.append(
+        ...block(Math.max(half + 8, Math.min(W - half - 8, x)), y + 18, [mark.label], 'fine', { bold: true, anchor: 'middle' }));
+    }
+    return ticks.length || mark ? y + 22 : y;
   });
 }
 
@@ -356,6 +384,7 @@ export function checkScale(o: Record<string, unknown>, k: Kit): string[] {
     if (it.says !== undefined && !isStr(it.says)) out.push(`${at}: "says" should be text`);
     out.push(...colorProblem(it.color, k, at));
   });
+  if (o.max !== undefined && !(isNum(o.max) && o.max > 0 && !o.log)) out.push('"max" should be a number above 0, on an even scale');
   if (o.unit !== undefined && !isStr(o.unit)) out.push('"unit" should be text');
   if (o.quantity !== undefined && !['number', 'length', 'height'].includes(o.quantity as string)) out.push('"quantity" should be "number", "length" or "height"');
   return out;

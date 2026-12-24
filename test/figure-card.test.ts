@@ -61,6 +61,22 @@ describe('marking a guess', () => {
     expect([...d.node.querySelectorAll('.fig-verdict-why')].map((x) => x.textContent)).toEqual(['b fits.']);
   });
 
+  it('lets go of a pick kept before the options changed their meaning', async () => {
+    const f = figure(['g'], (_ctx, t) => {
+      const fr = frame(10, 10);
+      guessFirst(t, fr, { ask: 'Which?', options: ['x', 'y'], answer: 1, sliders: [], after: () => {}, version: 2 });
+      return fr.node;
+    });
+    const back = async (kept: unknown) => {
+      const h = f({ ...testContext(emptyProgress('metric')), memo: { restored: true, kept, keep: () => {} } }, 'g');
+      await new Promise((r) => setTimeout(r, 0));
+      return h.node.querySelector('.fig-verdict')?.textContent;
+    };
+    expect(await back(0)).toBeUndefined();
+    expect(await back({ guess: 0, version: 1 })).toBeUndefined();
+    expect(await back({ guess: 1, version: 2 })).toMatch(/right/);
+  });
+
   it('marks a guessFirst guess as it is locked in, or when the task is done', async () => {
     for (const reveal of ['lock', 'done'] as const) {
       const ctx = testContext(emptyProgress('metric'));

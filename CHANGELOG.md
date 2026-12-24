@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.54.0 (2026-12-24)
+
+- `scale-guess` can ask something a reader can judge by eye: put the items in
+  order (`guess: { order, ask, ... }`) or compare a hidden bar in words
+  (`guess: { item, ask, options, answer }`). Guesses that ask for a number work as before. A `max` keeps
+  the axis from giving away the hidden bar.
+- A saved `scale-guess` number under a question that has changed form shows
+  the bars with no verdict.
+- `guessFirst` takes a `version`, so picks saved under older options are
+  dropped instead of being read as the new ones.
+
 ## 0.53.0 (2026-12-24)
 
 - A plate has no `story` line any more (Rob): only its drawing, its `keep`
