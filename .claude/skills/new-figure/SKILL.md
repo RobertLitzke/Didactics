@@ -24,6 +24,15 @@ text?** Everything else is backed out of it, in this order (Rob, 23 Dec 2026):
 2. **The question** (the task, and the guess if there is one): answering it
    takes the reasoning in the sentence. A question the reader can answer
    without the drawing, or by fiddling, is the wrong one.
+   **Intuition before arithmetic** (Rob, 24 Dec 2026): ask what can be judged
+   by looking, comparing or trying (which one, which way, where, a little or
+   a lot), never a number the reader would have to be told or calculate. If
+   the screen does not hold what the answer needs, change the question; do
+   not add variables until the sum is possible. Test it: cover the answer and
+   say aloud how a reader would get there. "They would know it", "they would
+   multiply" and "they would pick one" all fail. Often no guess is best: the
+   reader moves the thing until it matches the evidence and the figure does
+   the sum (Geology `spillover`: raise the water to the marks the flood left).
 3. **The controls**: each one changes something the question turns on, and
    the change can be seen in the drawing. Drop the rest.
 4. **The readout and labels**: say what just happened in the words of the
@@ -43,7 +52,8 @@ Ask what the reader should see change. In order of preference:
    chart (`didactics/live-charts`, README "Live charts from JSON"):
    `hotspots` (tap or find the parts of a picture), `compare` (wipe or step
    between pictures of one view), `timeline-live` (play through, or put in
-   order), `scale-guess` (guess a hidden bar), `groups` (sort into groups),
+   order), `scale-guess` (guess a hidden bar; only when the other bars let a reader
+   place it), `groups` (sort into groups),
    `id-key` (walk a key to a name, or tick features in any order),
    `id-drill` (a quiz naming pictures, which feeds review), `clue-board`
    (clues crossing out a mystery's ideas), `loop` (step round a cycle, or
@@ -58,7 +68,9 @@ Ask what the reader should see change. In order of preference:
    changes something the reader can predict: cause and effect, or behaviour
    over time. A slider that only makes a drawing bigger is a still.
    - Turns on one threshold? Use `guessFirst(t, f, { ask, options, answer,
-     sliders })` so the reader predicts before the sliders unlock.
+     sliders })` so the reader predicts before the sliders unlock, if the
+     prediction passes the test in step 0. Options that differ only in size
+     (5, 50 or 500) nearly always fail it.
    - A time slider? Give it `player(...)` for a Play button (Rob likes time
      lapses).
    - Would it make a good review card? Add `{ card: { front, back } }` and

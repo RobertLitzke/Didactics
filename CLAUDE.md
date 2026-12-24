@@ -82,7 +82,8 @@ shipped.
   force a section list.
 - **Figures earn their place.** An interactive figure shows cause and effect
   (or behaviour over time), else it is a still. One fixed-height text box per
-  figure; guess first when a figure turns on one threshold; a colour means
+  figure; guess first when a figure turns on one threshold the reader can judge
+  by eye (never a sum or an unknown number); a colour means
   the same thing everywhere. Never hide a diagram while the reader works on it.
 - **Photos** only from Wikimedia Commons, NOAA, USGS, Flickr under CC, and the
   Seattle Municipal Archives; never the WMO Cloud Atlas. Licences are limited

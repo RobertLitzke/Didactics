@@ -34,7 +34,9 @@ because one change there covers dozens of lessons.
 1. **Judge the original against its purpose.** Does it show what the reasoning
    needs? Does the question need that reasoning? Does each control change
    something the question turns on? Old figures can fail these, and are free
-   to change: the wrong thing drawn, a dead slider, a confusing guess.
+   to change: the wrong thing drawn, a dead slider, a guess that cannot be
+   reasoned from the screen or is only a sum ("Intuition before arithmetic" in
+   the new-figure skill).
 2. **Take an inventory.** List everything the original tells the reader: each
    label, number, scale, comparison, path, and line of its text box.
 3. **Give every item a place in the new figure**, or write down why it goes: it
@@ -70,6 +72,8 @@ and the served page, and ask of every figure:
 
 1. **Throughline.** Read the purpose. Does the drawing show what that
    reasoning needs? Does the task or question take that reasoning to answer?
+   Could a reader get there by looking and comparing, without arithmetic or a
+   number nobody gave them?
    Does each control move something the question turns on, visibly, over its
    whole range? Does the readout answer in the question's terms?
 2. **Loss.** What does the old one tell me that the new one doesn't, or says
