@@ -93,7 +93,16 @@ Ask what the reader should see change. In order of preference:
 - Words with `words()` from `diagram-art/type`, at least 11 px on a phone.
   `edge: 'none'` and dark ink on paper.
 - Drawing and controls fit one phone screen together (390 by 844).
-- Backgrounds stay quiet: no scenery that competes with the marks.
+- Backgrounds stay quiet: no scenery that competes with the marks. Light
+  grounds are pale, near white; Rob read a stronger one as sand.
+- Each course has its own look. Read its section in the Courses repo's
+  `docs/diagram-styles.md` first, and draw with its `figures/look.ts`. Charts
+  use `diagram-art/axes`.
+- **Motion is smooth and quick.** Rob found slow, jittery dots failed "to
+  convey motion effectively". Things that travel use `diagram-art/traffic`:
+  one speed on every road (about 280 units a second), a short trail, and the
+  same element moved from frame to frame. Never rebuild the drawing or round
+  positions on each frame.
 
 ## 3. Register and test
 

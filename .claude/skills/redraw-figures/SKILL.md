@@ -12,7 +12,8 @@ to communicate something and help with reasoning, then from that we should back
 out how to structure questions and controls and what to show. That throughline
 should remain throughout and subagents should assess it when reviewing."
 
-Read the `new-figure` skill first. Its step 0 (what the figure is for) and its
+Read the `new-figure` skill first, and the course's section of the Courses
+repo's `docs/diagram-styles.md`. Its step 0 (what the figure is for) and its
 rules for the look apply here.
 
 ## 1. List the course's figures
@@ -76,6 +77,10 @@ and the served page, and ask of every figure:
 3. **Truth.** Is anything false, or at odds with the lesson's text, the
    caption or the label beside it?
 4. **Legibility.** Anything overlapping, cut off, under 11 px, or too faint?
+5. **Motion.** Does everything that moves glide at one speed, without stutter?
+6. **New facts.** Which numbers did the redraw add that the lesson doesn't
+   give? List them, and check each against an outside source before shipping
+   (in the thread itself, not by subagents: Rob's choice).
 
 Ask for findings worst first, each with the figure, the state and a one-line
 fix, and for the figures that are fine to be named as fine. Fix what holds up
