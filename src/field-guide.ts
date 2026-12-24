@@ -212,7 +212,7 @@ export function fieldGuideBody<L extends GuideLesson, S extends Progress>(o: Fie
   const next = nextLesson(o.lessons, save);
   const empty = done === 0
     ? el('div.fg-empty', {},
-        el('p', {}, `Nothing here yet. Each ${noun.toLowerCase()} you finish adds its summary to this guide, so it grows into a reference for the whole course. A ${noun.toLowerCase()} you mark done on the home page counts too.`),
+        el('p', {}, `Nothing here yet. Each ${noun.toLowerCase()} you finish adds its ${o.plates ? 'plate' : 'summary'} to this guide, so it grows into a reference for the whole course. A ${noun.toLowerCase()} you mark done on the home page counts too.`),
         next ? el('a.btn', { href: `#${path}/${next.id}` }, `Start ${noun.toLowerCase()} ${next.code ?? next.n}: ${next.title}`) : null)
     : null;
 
@@ -221,7 +221,7 @@ export function fieldGuideBody<L extends GuideLesson, S extends Progress>(o: Fie
     o.heading === false ? null : el('header.fg-top', {}, el('p.fg-course', {}, o.title), el('h1', {}, 'Field guide')),
     el('div.fg-intro', {},
       o.intro ?? el('p', {}, done
-        ? `${done} of ${total} ${noun.toLowerCase()}s done. Each one you finish adds its summary here.`
+        ? `${done} of ${total} ${noun.toLowerCase()}s done. Each one you finish adds its ${o.plates ? 'plate' : 'summary'} here.`
         : `0 of ${total} ${noun.toLowerCase()}s so far.`),
       done ? el('div.fg-actions', {}, el('button.btn', { type: 'button', onclick: () => window.print() }, 'Print or save as PDF')) : null),
     empty,
