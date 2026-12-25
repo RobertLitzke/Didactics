@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.55.0 (2026-12-25)
+
+From a first-time reader's walk through the site (Rob):
+
+- The gate under a part says what is still to do ("Still to do: Guess, then
+  run five years and take the willow apart"), with Show me to scroll up to it,
+  in place of "Finish the tasks above to go on".
+- A check's end lists the questions missed, each with the pick and the answer,
+  and has Try again for a fresh set; the lesson counts the latest run. A score
+  under 70% keeps the figure's done mark neutral instead of green.
+- A bridge in a lesson tree or on the course map is dashed only while none of
+  its lessons is written, as on the catalog's map.
+- Back from a lesson reached by Next lesson or a link from outside, the lesson
+  list opens at that lesson's card (`noteLesson` in `place`).
+- A course's splash poster shows once a session, and not over a link into a
+  lesson.
+- "Better after Lessons 5, 10 and 13" in place of "Lesson 5 and Lesson 10 and
+  Lesson 13". A part of the lesson not reached yet is drawn as to come in the
+  wide-screen outline.
+- `srs.waitingNow`: cards waiting now, a learning card only once it is due.
+
 ## 0.54.0 (2026-12-24)
 
 - `scale-guess` can ask something a reader can judge by eye: put the items in

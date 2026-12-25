@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  addNote, answer, bury, dayAfter, dayCounts, dayStart, DAY, emptyCollection, ensureDeck, forget, formatGap, fromLeitner,
+  addNote, answer, bury, dayAfter, dayCounts, waitingNow, dayStart, DAY, emptyCollection, ensureDeck, forget, formatGap, fromLeitner,
   fsrs, fuzzRange, migrateCollection, MINUTE, nextCard, preview, Rating, removeNote, reviewAhead, sm2, studyQueue, suspend, totals, weave,
   type Collection,
 } from '../src/srs';
@@ -180,6 +180,15 @@ describe('studying', () => {
     expect(dayCounts(col, T0 + 1).new).toBe(2);
     expect(dayCounts(col, T0 + 1).learning).toBe(1);
     expect(dayCounts(col, dayAfter(T0, 1) + 1).new).toBe(3);
+  });
+
+  it('counts a learning card as waiting only once it is due', () => {
+    let col = withNotes(1, { newPerDay: 1 });
+    col = answer(col, 'n0/0', Rating.Good, T0);
+    // Good on a new card: due again in 10 minutes, which Anki shows as due now.
+    expect(dayCounts(col, T0 + MINUTE).learning).toBe(1);
+    expect(waitingNow(col, T0 + MINUTE)).toBe(0);
+    expect(waitingNow(col, T0 + 11 * MINUTE)).toBe(1);
   });
 
   it('puts due learning cards first, and weaves new ones through the reviews', () => {

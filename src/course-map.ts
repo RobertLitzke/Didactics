@@ -1,7 +1,8 @@
 // The course map: the whole lesson tree in one small drawing, opened from a
 // button in the top bar of a course's home page. The trunk runs down as a
 // line of numbered stations; each branch leaves it to the right as a line of
-// small boxes with its short name, and each bridge leaves to the left, dashed,
+// small boxes with its short name, and each bridge leaves to the left (dashed
+// while it is still being written),
 // ending in its course's icon. A box carries no title: a check for a lesson
 // done, a speaker for one heard in the Android app (never on the web), a ring
 // for Next. Tapping a box closes the map and scrolls the home page to that
@@ -38,7 +39,7 @@ export interface MapLine {
   /** The trunk lesson it leaves from. */
   from: string;
   lessons: MapLesson[];
-  /** A bridge to another course: drawn to the left, dashed, with `icon` at its end. */
+  /** A bridge to another course: drawn to the left, with `icon` at its end; dashed until one of its lessons is written. */
   bridge?: boolean;
   icon?: string;
 }
@@ -264,7 +265,8 @@ export function courseMapSvg(data: CourseMapData, width: number, noun = 'Lesson'
 
   for (const p of lay.lines) {
     const { line } = p;
-    const g = svg('g', { class: line.bridge ? 'cmap-line is-bridge' : 'cmap-line', style: `--line-c: ${line.color}`, 'data-line': line.id });
+    const unwritten = line.bridge && line.lessons.every((l) => l.state === 'coming');
+    const g = svg('g', { class: line.bridge ? `cmap-line is-bridge${unwritten ? ' is-unwritten' : ''}` : 'cmap-line', style: `--line-c: ${line.color}`, 'data-line': line.id });
     const py = y(p.fromRow);
     const rowsY = Array.from({ length: p.rows }, (_, r) => y(p.row + r));
     const at = (i: number) => {

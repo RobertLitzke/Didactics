@@ -47,9 +47,44 @@ function write(key: string, place: Place): void {
 const lessonEl = (root: HTMLElement, id: string) =>
   [...root.querySelectorAll<HTMLElement>('[data-lesson]')].find((e) => e.dataset.lesson === id && e.offsetParent !== null);
 
-/** Scroll to the place kept under `key`. True if there was one. */
+/** Where the lesson last opened in this tab is noted, whichever way it was reached. */
+const LAST = 'didactics.last-lesson';
+
+/**
+ * Note the lesson now open, so the list it came from (or that it leads back
+ * to, from a link that came in from elsewhere) opens at its card.
+ */
+export function noteLesson(id: string): void {
+  try {
+    sessionStorage.setItem(LAST, id);
+  } catch {
+    // Storage blocked: the list opens where it was left.
+  }
+}
+
+function takeLast(): string | undefined {
+  try {
+    const id = sessionStorage.getItem(LAST) ?? undefined;
+    sessionStorage.removeItem(LAST);
+    return id;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Scroll to the place kept under `key`, or to the lesson just read. True if there was one. */
 export function restorePlace(root: HTMLElement, key: string): boolean {
-  const p = read(key);
+  // Back from a lesson that is not the one the list was left at (one reached
+  // by Next lesson, or a link from the catalog): open at that lesson's card.
+  const last = takeLast();
+  const kept = read(key);
+  const card = last && last !== kept?.lesson ? lessonEl(root, last) : undefined;
+  if (card) {
+    card.scrollIntoView({ block: 'center' });
+    write(key, { y: window.scrollY, lesson: last, top: card.getBoundingClientRect().top });
+    return true;
+  }
+  const p = kept;
   if (!p) return false;
   const target = p.lesson ? lessonEl(root, p.lesson) : undefined;
   if (target && p.top !== undefined) {

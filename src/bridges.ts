@@ -209,7 +209,7 @@ export function bridgeFork(b: BridgeHere, site: BridgeSite, remember?: string): 
     return el('li', { className: h.ready ? 'is-ready' : 'is-not-ready' }, el('span.bridge-mark', { 'aria-hidden': 'true', dataset: { mark: h.mark === '✓' ? 'all' : h.mark === '◐' ? 'some' : 'none' } }), el('span', {}, ...words));
   };
   const ready = el('ul.bridge-ready', { 'aria-label': 'How ready you are for this bridge' }, line(b.here, false), line(b.there, true));
-  return el('li.tree-fork.tree-bridge', { className: 'tree-fork tree-bridge tree-tinted', style: '--branch: var(--b-bridge)', dataset: { bridge: b.bridge.id } }, button, ready, rail);
+  return el('li.tree-fork.tree-bridge', { className: `tree-fork tree-bridge tree-tinted${written.length ? '' : ' is-coming'}`, style: '--branch: var(--b-bridge)', dataset: { bridge: b.bridge.id } }, button, ready, rail);
 }
 
 /**

@@ -111,6 +111,9 @@ describe('defineCourse', () => {
     const card = (id: string) => root.querySelector(`[data-lesson="${id}"] .lesson-card`)!;
     expect(card('c').querySelector('.lesson-go')!.getAttribute('href')).toBe('#/lesson/c');
     expect(card('c').textContent).toContain('Better after Lesson 1');
+    const many = document.createElement('div');
+    courseHome({ title: 'T', lessons: [lesson('a', 1), lesson('b', 2), lesson('d', 3), lesson('e', 4), { ...lesson('c', 5), needs: ['a', 'b', 'd'] }], store: courseStore('many').store })(many, { params: {}, navigate: () => {}, replace: () => {} });
+    expect(many.querySelector('[data-lesson="c"] .lesson-card')!.textContent).toContain('Better after Lessons 1, 2 and 3');
     (card('c').querySelector('.lesson-mark') as HTMLButtonElement).click();
     expect(store.get().lessons.c).toMatchObject({ done: true, of: 0 });
     expect(card('c').textContent).toContain('Done');
@@ -190,7 +193,13 @@ describe('the end of a part', () => {
     const waiting = document.createElement('div');
     lessonView({ lessons: [lesson('b', 2)], figures: { push }, store, prose: (t) => prose(t, {}) })(waiting, { params: { id: 'b' }, navigate: () => {}, replace: () => {} });
     await settle();
-    expect(waiting.querySelector('.gate-hint')!.textContent).toBe('Finish the tasks above to go on.');
+    // It names the figure still to do, with a way back up to it.
+    expect(waiting.querySelector('.gate-hint')!.textContent).toBe('Still to do: Push. Show me');
+    const fig = waiting.querySelector<HTMLElement>('figure.has-task')!;
+    let shown = false;
+    fig.scrollIntoView = () => { shown = true; };
+    waiting.querySelector<HTMLButtonElement>('.gate-show')!.click();
+    expect(shown).toBe(true);
   });
 });
 

@@ -290,6 +290,12 @@ export function courseHome<L extends Lesson, S extends Progress>(o: {
     const started = (l: L) => !l.coming && lessonStatus(save, l) === 'started';
     const next = nextLesson(o.lessons, save);
     const name = (l: L) => `${noun} ${l.code ?? l.n}`;
+    /** "Lesson 5", or "Lessons 5, 10 and 13". */
+    const afterLine = (ls: readonly L[]) => {
+      const codes = ls.map((l) => String(l.code ?? l.n));
+      if (codes.length === 1) return name(ls[0]);
+      return `${noun}s ${codes.slice(0, -1).join(', ')} and ${codes[codes.length - 1]}`;
+    };
     const card = ({ lesson: l, state, missing, wanting }: TreeNode<L>) => {
       const rec = save.lessons[l.id];
       const before = [...missing, ...wanting];
@@ -297,7 +303,7 @@ export function courseHome<L extends Lesson, S extends Progress>(o: {
         : state === 'skipped' ? 'Skipped'
         : state === 'coming' ? 'Coming'
         : started(l) ? progressLine(save, l)
-        : before.length ? `Better after ${before.map(name).join(' and ')}`
+        : before.length ? `Better after ${afterLine(before)}`
         : null;
       const standing = l.coming ? 'new' : lessonStatus(save, l);
       return el('div.lesson-card', { className: `lesson-card stand-${standing}${state === 'next' ? ' next' : ''}` },
@@ -399,7 +405,7 @@ export function defineCourse<L extends Lesson, S extends Progress = Progress, C 
   useReading();
   const siteSettings = o.catalog ? { href: `${asset(o.catalog.href)}#settings`, label: 'Settings for every course' } : undefined;
   const naming = { title: o.title, noun: o.lesson?.noun };
-  if (o.splash) showSplash(o.splash);
+  if (o.splash) showSplash({ key: `${o.id}.splash`, ...o.splash });
 
   const lessonOptions: LessonViewOptions<L, S> = {
     course: o.title,

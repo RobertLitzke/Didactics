@@ -652,6 +652,18 @@ export function dayCounts(col: Collection, now: number = Date.now(), decks?: rea
   };
 }
 
+/**
+ * How many cards wait to be studied now, for a badge: the day's new and
+ * review cards as dayCounts gives them, and a learning card once it is due,
+ * not LEARN_AHEAD early, so a check just answered does not read as waiting.
+ */
+export function waitingNow(col: Collection, now: number = Date.now(), decks?: readonly string[]): number {
+  const d = dayCounts(col, now, decks);
+  const inDecks = deckFilter(col, decks);
+  const early = Object.values(col.cards).filter((c) => inDecks(c) && live(c, now) === 'learning' && c.due > now && c.due <= now + LEARN_AHEAD).length;
+  return d.new + d.learning - early + d.review;
+}
+
 export interface Totals {
   new: number;
   learning: number;

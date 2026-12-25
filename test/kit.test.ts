@@ -207,6 +207,7 @@ describe('Didactics', () => {
     ];
     const answerAll = (node: HTMLElement) => {
       for (let i = 0; i < 5; i++) {
+        if (node.querySelector('.check-score')) break;
         node.querySelector<HTMLButtonElement>('.floor-buttons button, .answer-list button')?.click();
         node.querySelector<HTMLButtonElement>('.actions .btn')?.click();
       }
@@ -221,6 +222,29 @@ describe('Didactics', () => {
       answerAll(handle.node);
       await handle.done;
       expect(score).toEqual([1, 2]);
+    });
+
+    it('lists what was missed with its answer, marks a low score as low, and asks again', async () => {
+      const scores: [number, number][] = [];
+      const handle = check(steps)({ save: emptyProgress(), closed: new AbortController().signal, score: (r, n) => scores.push([r, n]) });
+      answerAll(handle.node);
+      await handle.done;
+      expect(handle.node.querySelector('.check-score')!.classList.contains('is-low')).toBe(true);
+      const missed = [...handle.node.querySelectorAll('.check-missed li')];
+      expect(missed).toHaveLength(1);
+      expect(missed[0].textContent).toBe('Water freezes at?You picked: 10 °CAnswer: 0 °CZero.');
+      handle.node.querySelector<HTMLButtonElement>('.check-again')!.click();
+      expect(handle.node.querySelector('.check-count')?.textContent).toBe('Question 1 of 2');
+      expect(scores).toEqual([[1, 2]]);
+      handle.node.querySelector<HTMLButtonElement>('.floor-buttons button')!.click();
+      handle.node.querySelector<HTMLButtonElement>('.actions .btn')!.click();
+      handle.node.querySelectorAll<HTMLButtonElement>('.answer-list button')[1].click();
+      handle.node.querySelector<HTMLButtonElement>('.actions .btn')!.click();
+      // The second run's score replaces the first: the lesson adds the difference.
+      expect(scores).toEqual([[1, 2], [1, 0]]);
+      expect(handle.node.querySelector('.check-missed')).toBeNull();
+      expect(handle.node.querySelector('.check-again')).toBeNull();
+      expect(handle.node.querySelector('.check-score')!.classList.contains('is-low')).toBe(false);
     });
   });
 

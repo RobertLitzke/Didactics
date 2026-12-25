@@ -99,6 +99,15 @@ describe('course map', () => {
     expect(svg.querySelector('[data-go="bridge:br:b1"]')).not.toBeNull();
   });
 
+  it('dashes a bridge only while none of its lessons is written', () => {
+    const written = courseMapSvg(data(emptyProgress()), 320);
+    expect(written.querySelector('.cmap-line.is-bridge')).not.toBeNull();
+    expect(written.querySelector('.cmap-line.is-bridge.is-unwritten')).toBeNull();
+    const none = data(emptyProgress());
+    const unwritten = { ...none, lines: none.lines.map((l) => (l.bridge ? { ...l, lessons: l.lessons.map((x) => ({ ...x, state: 'coming' as const })) } : l)) };
+    expect(courseMapSvg(unwritten, 320).querySelector('.cmap-line.is-bridge.is-unwritten')).not.toBeNull();
+  });
+
   it('opens a drawer, and a tap closes it and picks the lesson', () => {
     const pick = vi.fn();
     const map = courseMap({ data: () => data(emptyProgress()), pick });

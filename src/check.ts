@@ -62,15 +62,17 @@ const WORDS = { good: 'Right.', bad: 'Not quite.' };
 export function check(steps: CheckSteps, spec: FigureSpec = {}): FigureFactory {
   const factory = quiz((ctx, t, options) => {
     const kept = t.kept as { seed?: unknown; picks?: unknown } | undefined;
-    const seed = typeof kept?.seed === 'number' ? kept.seed : freshSeed();
+    let seed = typeof kept?.seed === 'number' ? kept.seed : freshSeed();
     const picks: number[] = Array.isArray(kept?.picks) ? kept.picks.filter((x): x is number => typeof x === 'number') : [];
-    const all = steps(ctx, options, makeRng(seed));
+    let all = steps(ctx, options, makeRng(seed));
     const count = el('p.check-count');
     const pic = el('div.check-picture');
     const body = el('div');
     const node = el('div.fig-body.check', {}, count, pic, body);
     let right = 0;
     let i = 0;
+    /** The score last given to the lesson, which a run after Try again replaces. */
+    let counted: [number, number] = [0, 0];
     for (; i < Math.min(picks.length, all.length); i++) if (picks[i] === all[i].answer) right++;
     picks.length = i;
 
@@ -78,10 +80,40 @@ export function check(steps: CheckSteps, spec: FigureSpec = {}): FigureFactory {
       if (i >= all.length) {
         count.textContent = '';
         pic.replaceChildren();
-        body.replaceChildren(
-          el('p.fig-readout.check-score', {}, `Check done: ${right} of ${all.length} right.`),
-        );
-        ctx.score(right, all.length);
+        const of = all.length;
+        const missed = all.flatMap((q, k) => (picks[k] === q.answer ? [] : [{ q, picked: picks[k] }]));
+        body.replaceChildren(...[
+          // A low score is marked as done, not as a success (kit.css .is-low).
+          el(`p.fig-readout.check-score${right * 10 < of * 7 ? '.is-low' : ''}`, {}, `Check done: ${right} of ${of} right.`),
+          missed.length
+            ? el('div.check-missed', {},
+              el('p.check-missed-title', {}, missed.length === 1 ? 'The one you missed:' : `The ${missed.length} you missed:`),
+              el('ol', {}, missed.map(({ q, picked }) => el('li', {},
+                el('p.check-missed-ask', {}, q.ask),
+                picked !== undefined ? el('p.check-missed-picked', {}, 'You picked: ', q.choices[picked]) : null,
+                el('p.check-missed-answer', {}, 'Answer: ', el('b', {}, q.choices[q.answer])),
+                el('p.check-missed-why', {}, q.why),
+              ))))
+            : null,
+          missed.length
+            ? el('div.actions', {}, el('button.btn.btn-ghost.check-again', {
+              type: 'button',
+              onclick: () => {
+                // A fresh set of questions; when they are done, the lesson
+                // counts that run's score in place of this one's (counted).
+                seed = freshSeed();
+                all = steps(ctx, options, makeRng(seed));
+                picks.length = 0;
+                right = 0;
+                i = 0;
+                t.keep({ seed, picks: [] });
+                next();
+              },
+            }, 'Try again'))
+            : null,
+        ].filter((n): n is HTMLElement => n !== null));
+        ctx.score(right - counted[0], of - counted[1]);
+        counted = [right, of];
         t.done();
         return;
       }

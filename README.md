@@ -139,7 +139,7 @@ pin back before committing.
 | `reading` | The reader's text size and look (Course, Paper, Night) for every course on a site: `readingButton`, `readingControls`, `readingSection`, `useReading`, `readReading`, `saveReading`, `applyReading`; `READING_BOOT` and `readingBoot()` in didactics/vite set them before the first paint (see Reading, under Layout and theme) |
 | `settings` | `settingsView({ store, empty, appName, saveFile, units?, offline?, oneFile?, sections?, about? })`; `offline: { noun }` shows how many of the course's large files (the build's `offline.json`) are saved on the device, with a button to save the rest (and one to let them go), `oneFile.offline` offers the copy with photos inside |
 | `update` | `watchForUpdates({ title, text, icon?, beforeReload? })`, gets a new deploy into the installed app, with a "new version" banner; `checkForUpdates()` looks now and applies what it finds; `icon` defaults to `UPDATE_ICON` from `update-icon` (circling arrows on a navy tile) |
-| `splash` | `showSplash({ src, alt })`, a poster as the loading screen |
+| `splash` | `showSplash({ src, alt })`, a poster as the loading screen, once a session per course and not over a link into a lesson |
 | `asset` | `assetFrom(siteUrl)`, `fromDisk` (lets the one-file copy fetch photos from the live site), `selfContained` (the offline copy, photos inlined) |
 | `offline` | What a course keeps for use with no connection: `offlineFiles()` (the build's `offline.json`), `savedCount(files)`, `savedPaths(folder)`, `saveForOffline(onProgress, signal?)` (fetches the list into the `course-files` cache), `forgetOffline(files)`, `retireWhenSaved(files, oldCaches)`; `COURSE_FILES_CACHE`, `OFFLINE_LIST` |
 | `overflow` | Dev only: flags anything wider than the screen |
@@ -165,7 +165,7 @@ pin back before committing.
 | `cutaway` | The Earth cut along a line, from what is known at the surface: `section(a, b, { relief, boundaries, dipAt })` reads heights along the great circle, continental or ocean crust, sea-floor age from depth and plate thickness from age, and sends a slab down under the higher side at each trench, with the volcanoes over 100 km of slab; `drawSection` draws it true to scale at plate scale or as a slice down to the centre |
 | `sheet` | The ground under charts and maps: `ground(drawing)` lays it with its grain, `deep(color)` darkens a color until words in it read, `SHEET` and `SHEET_2` are its two colors |
 | `draw` | SVG pieces: `still`, `label`/`small`/`note`/`heading`, `line`, `polyline`, `arrow`, `wavy`, `curve`, `hexagon`, `redraw` |
-| `check` | `check((ctx, options, rng) => steps)`, the figure that ends a lesson: one run of questions (each a picture, a question, choices, an answer and a why) under one count and one score |
+| `check` | `check((ctx, options, rng) => steps)`, the figure that ends a lesson: one run of questions (each a picture, a question, choices, an answer and a why) under one count and one score; at the end, the questions missed with their answers and Try again (a fresh set, whose score replaces the first) |
 | `resume` | Lessons left part way: `LessonResume`, `lessonSignature`, `resumeFor`, `migrateResume`. `lessonView` uses it by itself |
 | `footnote` | Footnotes that open in a popup, or sit in the margin on a wide screen: `footnoteSet`, `footnoteMarker`, `openFootnote`, `closeFootnote`, `sideNotes`, `footnoteLegend`, `footnoteProblems` |
 | `bridges` | Short courses that join two courses on a site, drawn in each one's lesson tree after the lesson where it is approachable, with a hint of how ready the reader is here and in the other course: `bridgesHere`, `bridgeFork`, `sideHint`, `savedPassed`, `bridgeProblems` |
@@ -186,7 +186,7 @@ pin back before committing.
 | `status` | Where the reader stands with a lesson: `lessonStatus` (`'new'`, `'started'`, `'done'`), `placeKept`, `progressLine` ("In progress: part 2 of 5"), `lessonGo(href, status)`, the Start / Continue / Again button in its own colour and mark, `markToggle` (Mark done / Mark not done) and `doneLine` |
 | `place` | `keepPlace(root, key)`: a page of lessons comes back scrolled where it was left, after a lesson, Back or a reload; `restorePlace` |
 | **Practice** | |
-| `srs` | Spaced repetition in Anki's shape, pure functions over plain data: a `Collection` of `Deck`s, `Note`s (basic or multiple choice), `Card`s (new, learning, review, relearning; due, interval, ease, reps, lapses, FSRS stability and difficulty) and a `ReviewLog`. Schedulers `fsrs()` (via ts-fsrs, the default) and `sm2()` (Anki's classic); `answer`, `preview`, `studyQueue` (due first, new ones woven through, daily limits), `nextCard`, `reviewAhead`, `dayCounts`, `totals`, `suspend`, `bury`, `forget`, `addNote`, `removeNote`, `migrateCollection`, `fromLeitner`, `formatGap` |
+| `srs` | Spaced repetition in Anki's shape, pure functions over plain data: a `Collection` of `Deck`s, `Note`s (basic or multiple choice), `Card`s (new, learning, review, relearning; due, interval, ease, reps, lapses, FSRS stability and difficulty) and a `ReviewLog`. Schedulers `fsrs()` (via ts-fsrs, the default) and `sm2()` (Anki's classic); `answer`, `preview`, `studyQueue` (due first, new ones woven through, daily limits), `nextCard`, `reviewAhead`, `dayCounts`, `waitingNow` (for a badge: a learning card counts once it is due, not 20 minutes early), `totals`, `suspend`, `bury`, `forget`, `addNote`, `removeNote`, `migrateCollection`, `fromLeitner`, `formatGap` |
 | `anki` | `toApkg(collection, { media?, html?, sourceLabel? })`: the collection as an Anki package, schedules and review log included, notes matched again on a later import by guid |
 | `sqlite` | `sqliteFile(tables, indexes)`: a small writer of SQLite database files (what an .apkg holds), with no WebAssembly |
 | `review` | What a course keeps for review: `recordAnswer` (a check question answered in a lesson), `fillFromLessons` (checks of lessons finished before), `syncDeck` (the course's quiz deck, a few new cards a day; places from the old Leitner quiz kept), `stepFor` (a check question made again, picture and all), `fillFigureCards` and `figureFor` (live figures as flash cards), `figureCardProblems` |
@@ -1345,7 +1345,9 @@ return keepPlace(page, 'myapp.home-place'); // the view's teardown
 `keepPlace` notes which lesson's link was followed and where it sat on the
 screen, and on the way back (the back arrow, finishing, the browser's Back,
 a reload) puts that lesson at the same height, or scrolls it into view if
-the list has moved too far. `courseHome` does all of this by itself.
+the list has moved too far. A lesson reached some other way (Next lesson, a
+link from the catalog) notes itself (`noteLesson`), and the list opens at
+its card instead. `courseHome` does all of this by itself.
 
 ### Layout and theme
 

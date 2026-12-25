@@ -4,7 +4,7 @@
 
 import { afterEach, describe, expect, it } from 'vitest';
 import { el } from '../src/dom';
-import { keepPlace } from '../src/place';
+import { keepPlace, noteLesson } from '../src/place';
 import { emptyProgress, finishLesson, type Progress } from '../src/progress';
 import { emptyResume, lessonSignature } from '../src/resume';
 import { lessonGo, lessonStatus, progressLine } from '../src/status';
@@ -66,5 +66,24 @@ describe('keepPlace', () => {
     root.querySelector('a')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     done();
     expect(JSON.parse(sessionStorage.getItem('k')!).lesson).toBeUndefined();
+  });
+
+  it('opens at the lesson just read when it is not the one the list was left at', () => {
+    sessionStorage.setItem('k', JSON.stringify({ y: 0, lesson: 'a', top: 10 }));
+    const a = el('div', { dataset: { lesson: 'a' } }, 'A');
+    const b = el('div', { dataset: { lesson: 'b' } }, 'B');
+    const root = el('div', {}, a, b);
+    document.body.append(root);
+    let shown = '';
+    for (const n of [a, b]) {
+      Object.defineProperty(n, 'offsetParent', { get: () => root });
+      n.scrollIntoView = () => { shown = n.dataset.lesson!; };
+    }
+    noteLesson('b');
+    const done = keepPlace(root, 'k');
+    expect(shown).toBe('b');
+    // Taken once: the next visit goes by the place kept.
+    expect(sessionStorage.getItem('didactics.last-lesson')).toBeNull();
+    done();
   });
 });

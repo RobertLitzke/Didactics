@@ -369,6 +369,8 @@ main { display: block; }
   }
   .lesson-outline button:hover { background: var(--bg-2); }
   .lesson-outline button:disabled { color: var(--muted); opacity: 0.55; cursor: default; background: none; }
+  /* A part not reached yet: its number in an empty ring, so it reads as to come, not as a link. */
+  .lesson-outline button:disabled .part-n { background: none; color: var(--muted); box-shadow: inset 0 0 0 1.5px var(--muted); border-radius: 50%; }
   .lesson-outline .part-n { width: 22px; height: 22px; font-size: 0.75rem; transform: none; background: var(--bg-2); color: var(--text); }
   .lesson-outline li.here button { background: var(--bg-2); color: var(--title, var(--text)); }
   .lesson-outline li.here .part-n { background: var(--rose); color: var(--paper); }
@@ -486,6 +488,8 @@ main { display: block; }
 
 .gate { margin: 20px 0 0; text-align: center; }
 .gate-hint { margin: 0 0 2px; font-size: 0.85rem; color: var(--ink-soft); }
+.gate-hint b { color: var(--ink); font-weight: 600; }
+.gate-show { font-size: inherit; }
 .gate:not(.onward) .btn-big { margin: 6px 0 0; padding: 13px 16px; }
 /* A plain text button, such as the gate's "or mark the whole lesson done". */
 .link-button { background: none; border: 0; padding: 4px 2px; font: inherit; color: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
@@ -1087,11 +1091,12 @@ body.sheet-up { overflow: hidden; }
    branch colours to at least 3.8:1 on the page and the card in every course;
    the tick sits in the page colour. A branch with no colour keeps the teal. */
 .tree-tinted { --go-done: color-mix(in srgb, var(--branch) 80%, #fff); }
-/* A bridge to another course (bridges.ts): a dashed pill and rail, since its
-   lessons live in a course of their own, and under the pill, always shown, a
-   line each for how ready the reader is here and in the other course. */
-.tree-bridge .tree-pill { border-style: dashed; }
-.tree-bridge .tree-rail { border-left-style: dashed; }
+/* A bridge to another course (bridges.ts): its lessons live in a course of
+   their own, and under the pill, always shown, a line each for how ready the
+   reader is here and in the other course. Dashed, as on the catalog's map,
+   only while it is still being written. */
+.tree-bridge.is-coming .tree-pill { border-style: dashed; }
+.tree-bridge.is-coming .tree-rail { border-left-style: dashed; }
 .bridge-ready { list-style: none; margin: 6px 0 0 4px; padding: 0; display: grid; gap: 2px; font-size: 0.88rem; color: var(--muted); }
 .bridge-ready li { display: flex; gap: 0.5em; align-items: baseline; }
 .bridge-ready a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
@@ -1582,7 +1587,9 @@ ol:not(.tree) > .tree-bridge::before { content: none; }
 .cmap-trunk { stroke: var(--sun); stroke-opacity: 0.4; stroke-width: 4; stroke-linecap: round; }
 .cmap-trunk.is-done { stroke: var(--teal); stroke-opacity: 1; }
 .cmap-rail { fill: none; stroke: var(--line); stroke-width: 2.6; stroke-linejoin: round; stroke-linecap: round; }
-.is-bridge .cmap-rail { stroke-width: 2.2; stroke-dasharray: 4 3; stroke-linecap: butt; }
+.is-bridge .cmap-rail { stroke-width: 2.2; stroke-linecap: butt; }
+/* Dashed, as on the catalog's map, only while a bridge is still being written. */
+.is-bridge.is-unwritten .cmap-rail { stroke-dasharray: 4 3; }
 .cmap-label { font: 700 11.5px/1 var(--font); letter-spacing: 0.03em; fill: var(--line); }
 .is-bridge .cmap-label { font-size: 10.5px; font-weight: 600; }
 .cmap-icon { clip-path: inset(0 round 4px); }
@@ -1600,7 +1607,6 @@ ol:not(.tree) > .tree-bridge::before { content: none; }
 .cmap-box.is-next .cmap-face { fill: var(--bg-2); stroke: var(--sun); }
 .cmap-box.is-coming { opacity: 0.4; }
 .cmap-box.is-coming .cmap-face { stroke-dasharray: 2 2; }
-.is-bridge .cmap-box:not(.is-done) .cmap-face { stroke-dasharray: 3 2.4; }
 .cmap-ring { fill: none; stroke: var(--sun); stroke-opacity: 0.45; stroke-width: 2; }
 .cmap-check { fill: none; stroke: var(--on-line); stroke-linecap: round; stroke-linejoin: round; }
 .cmap-line .cmap-check { stroke: color-mix(in oklab, var(--bg) 70%, #000); }
@@ -1744,3 +1750,13 @@ ol:not(.tree) > .tree-bridge::before { content: none; }
 .listen-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 12px 0; }
 .listen-bar .heard-mark { width: 1.4em; height: 1.4em; }
 .lab-next { margin: 0 0 8px; color: var(--ink-soft); }
+
+/* The end of a check (check.ts): what was missed, each with its answer, and
+   Try again. A low score keeps its done mark neutral rather than green. */
+.check-missed { margin: 12px 0 0; text-align: left; }
+.check-missed-title { margin: 0 0 6px; font-weight: 600; }
+.check-missed ol { margin: 0; padding-left: 1.3em; display: grid; gap: 10px; }
+.check-missed li p { margin: 0; }
+.check-missed-ask { font-weight: 600; }
+.check-missed-picked, .check-missed-why { color: var(--ink-soft); font-size: 0.92em; }
+.fig:has(.check-score.is-low) .fig-task .tick { background: var(--ink-soft); }

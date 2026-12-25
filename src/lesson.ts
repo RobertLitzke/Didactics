@@ -25,6 +25,7 @@
 import { isDiagram, type Block, type DiagramBlock, type DiagramType } from './blocks.ts';
 import { el, type Child } from './dom';
 import { placeCaption, type AnsweredQuestion, type FigureContext, type FigureFactory } from './figure';
+import { noteLesson } from './place';
 import { closeFootnote, footnoteMarker, footnoteProblems, footnoteSet, sideNotes, type FootnoteSet, type Footnotes } from './footnote';
 import { entryLink } from './encyclopedia';
 import { finishLesson, markDone, markNotDone, type Progress } from './progress';
@@ -253,6 +254,8 @@ export function lessonView<L extends Lesson, S extends Progress>(o: LessonViewOp
       const done = keeping?.done ? Promise.resolve() : handle.done;
       if (keeping && !keeping.done) void handle.done.then(keeping.onDone);
       tasks.push(done);
+      // The gate below the part names the first of these still to do.
+      if (!keeping?.done) fig.classList.add('has-task');
       void done.then(() => fig.classList.add('done'));
     }
     return fig;
@@ -265,6 +268,8 @@ export function lessonView<L extends Lesson, S extends Progress>(o: LessonViewOp
       nav.replace(home);
       return;
     }
+    // The lesson list opens at this lesson's card when the reader goes back to it.
+    noteLesson(lesson.id);
     let alive = true;
     const lab = o.mode === 'lab';
     const closed = new AbortController();
@@ -375,6 +380,7 @@ export function lessonView<L extends Lesson, S extends Progress>(o: LessonViewOp
       el('button', {
         type: 'button',
         disabled: true,
+        title: 'Opens when you reach it',
         onclick: () => article.querySelectorAll<HTMLElement>('section.part')[i]?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
       }, el('span.part-n', {}, String(i + 1)), el('span', {}, part.title)),
     ));
@@ -469,7 +475,9 @@ export function lessonView<L extends Lesson, S extends Progress>(o: LessonViewOp
       const tasks: Promise<void>[] = [];
       const section = el('section.part', {}, el('h2', {}, el('span.part-n', {}, String(i + 1)), part.title));
       article.append(section);
-      (outlineItems[i].firstElementChild as HTMLButtonElement).disabled = false;
+      const opened = outlineItems[i].firstElementChild as HTMLButtonElement;
+      opened.disabled = false;
+      opened.removeAttribute('title');
       requestAnimationFrame(outlineHere);
       // Keys count every block, shown or not, so a figure keeps its state between the lesson and the lab.
       section.append(...part.blocks.flatMap((b, j) => {
@@ -489,7 +497,25 @@ export function lessonView<L extends Lesson, S extends Progress>(o: LessonViewOp
       const skip = el('button.link-button.gate-mark', { type: 'button', onclick: () => mark(true) }, 'or mark the whole lesson done');
       const box = el('div.gate', {}, hint, btn, skip);
       article.append(box);
+      // Name the first figure still to do, with a way back up to it, and
+      // follow along as the reader does each one.
+      const nameNext = () => {
+        const todo = [...article.querySelectorAll<HTMLElement>('figure.has-task:not(.done)')];
+        const next = todo[0];
+        if (!next) return;
+        const task = next.querySelector('.fig-task')?.textContent?.trim() || next.querySelector('.fig-lead')?.textContent?.trim() || 'the figure above';
+        const more = todo.length > 1 ? ` (and ${todo.length - 1} more)` : '';
+        hint.replaceChildren(
+          'Still to do: ', el('b', {}, task.replace(/[.!?]$/, '')), `${more}. `,
+          el('button.link-button.gate-show', { type: 'button', onclick: () => next.scrollIntoView({ behavior: 'smooth', block: 'center' }) }, 'Show me'),
+        );
+      };
+      nameNext();
+      const watch = new MutationObserver(nameNext);
+      watch.observe(article, { subtree: true, attributes: true, attributeFilter: ['class'] });
+      closed.signal.addEventListener('abort', () => watch.disconnect());
       void ready.then(() => {
+        watch.disconnect();
         skip.remove();
         btn.disabled = false;
         // Ready: the enabled button says it all, so the line above it goes.

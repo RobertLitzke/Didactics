@@ -55,6 +55,8 @@ describe('bridges', () => {
     expect(b.lessons.map((l) => [l.href, l.done])).toEqual([['../bridge/#/l/rot', true], [undefined, false]]);
     const fork = bridgeFork(b, site);
     expect(fork.querySelector('.tree-pill-count')!.textContent).toBe('1/2');
+    // Written, so not dashed as one in preparation.
+    expect(fork.classList.contains('is-coming')).toBe(false);
     expect(fork.querySelector<HTMLAnchorElement>('.tree-rail a')!.getAttribute('href')).toBe('../bridge/#/l/rot');
   });
 
@@ -65,6 +67,7 @@ describe('bridges', () => {
     expect(fork.querySelector('.tree-pill-title')!.textContent).toContain('From rock to soil');
     expect(fork.querySelector('.tree-pill-promise')!.textContent).toBe('A bridge with Geology. Weathering and loess.');
     expect(fork.querySelector('.tree-pill-count')!.textContent).toBe('Soon');
+    expect(fork.classList.contains('is-coming')).toBe(true);
     const lines = [...fork.querySelectorAll('.bridge-ready li')].map((li) => li.textContent);
     expect(lines).toEqual(['Dirt: ready', 'Geology: better after Layers and Sand']);
     expect([...fork.querySelectorAll<HTMLElement>('.bridge-mark')].map((m) => m.dataset.mark)).toEqual(['all', 'none']);
